@@ -4,16 +4,24 @@ Doktor polikliniğinin (3 şube) çağrı merkezine reklam mecralarından gelen 
 
 ## Dil
 
+**Kişi**:
+Telefon numarasıyla tekil olarak tanınan, polikliniğe herhangi bir kanaldan ulaşmış insan; tüm **Temas**lar bir **Kişi**ye bağlanır.
+_Avoid_: Kontak, müşteri, data
+
+**Başvuru**:
+Bir **Kişi**nin polikliniğe tek bir yolculuğu: kendi reklam kaynağı, aşaması, sorumlu çalışanı ve tercih edilen **Şube**si vardır. Bir **Başvuru**nun hastası, **Kişi**nin kendisi ya da bir yakını olabilir (ör. çocuğu için arayan anne); aile bireyleri için aynı **Kişi**ye ayrı **Başvuru**lar açılabilir.
+_Avoid_: Lead, fırsat, talep
+
 **Aday**:
-Polikliniğe herhangi bir kanaldan başvurmuş ama henüz **Hasta** olmamış kişi.
+Açık bir **Başvuru**su olan ve henüz **Hasta** olmamış **Kişi**.
 _Avoid_: Lead, data, müşteri adayı, kayıt
 
 **Hasta**:
-Randevu alıp polikliniğe gelmiş kişi; bir **Aday** randevuya geldiğinde **Hasta** olur.
+Polikliniğe gelip hizmet almış insan; bir **Başvuru**nun hastası randevuya geldiğinde **Hasta** olur. **Hasta**, **Başvuru**yu yapan **Kişi**den farklı olabilir.
 _Avoid_: Müşteri, danışan
 
 **Temas**:
-Bir kişiyle tek bir etkileşim: bir mesaj konuşması, bir arama ya da bir form gönderimi. Bir **Aday**ın birden çok **Temas**ı olabilir; farklı kanallardan gelen **Temas**lar aynı kişide birleşir.
+Bir kişiyle tek bir etkileşim: bir mesaj konuşması, bir arama ya da bir form gönderimi. Her **Temas** bir **Kişi**ye ve varsa onun açık **Başvuru**suna bağlanır; farklı kanallardan gelen **Temas**lar aynı **Kişi**de birleşir.
 _Avoid_: Data, kayıt, iletişim
 
 **Şube**:
