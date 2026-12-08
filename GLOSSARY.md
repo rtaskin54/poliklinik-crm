@@ -9,7 +9,7 @@ Telefon numarasıyla tekil olarak tanınan, polikliniğe herhangi bir kanaldan u
 _Avoid_: Kontak, müşteri, data
 
 **Başvuru**:
-Bir **Kişi**nin polikliniğe tek bir yolculuğu: kendi reklam kaynağı, aşaması, sorumlu çalışanı ve tercih edilen **Şube**si vardır. Bir **Başvuru**nun hastası, **Kişi**nin kendisi ya da bir yakını olabilir (ör. çocuğu için arayan anne); aile bireyleri için aynı **Kişi**ye ayrı **Başvuru**lar açılabilir.
+Bir **Kişi**nin polikliniğe tek bir yolculuğu: kendi reklam kaynağı, aşaması, sorumlu **Temsilci**si ve tercih edilen **Şube**si vardır. Bir **Başvuru**nun hastası, **Kişi**nin kendisi ya da bir yakını olabilir (ör. çocuğu için arayan anne); aile bireyleri için aynı **Kişi**ye ayrı **Başvuru**lar açılabilir.
 _Avoid_: Lead, fırsat, talep
 
 **Aday**:
@@ -29,5 +29,9 @@ Polikliniğin hizmet verdiği fiziksel lokasyonlardan biri; bir **Aday**ın rand
 _Avoid_: Klinik, lokasyon, merkez
 
 **Çağrı Merkezi**:
-Tüm **Şube**ler adına **Aday**larla **Temas** kuran, tek merkezde çalışan ekip.
+Tüm **Şube**ler adına **Aday**larla **Temas** kuran, tek merkezde çalışan **Temsilci** ekibi.
 _Avoid_: Call center, santral (santral telefon altyapısıdır, ekip değil)
+
+**Temsilci**:
+**Çağrı Merkezi**'nde **Aday**larla **Temas** kuran ve **Başvuru**ları yürüten kişi; şube personeli (resepsiyon) **Temsilci** değildir.
+_Avoid_: Çalışan, agent, operatör, müşteri temsilcisi
