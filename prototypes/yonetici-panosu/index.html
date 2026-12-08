@@ -1,0 +1,230 @@
+<!doctype html>
+<!--
+  PROTOTİP — ATILACAK KOD. main'e girmez.
+  Soru (wayfinder bileti "Yönetici panosu prototipi"): Süpervizör ve Yönetici aksamaları ve Temsilci
+  performansını nasıl görmeli? Hangi göstergeler, hangi filtreler?
+  Plan: 3 yapısal olarak farklı pano, ?variant=A|B|C ile değişir.
+    A: Tek sayfa (üstte "şimdi" şeridi, altta göstergeler, huni, kampanya ve Temsilci tabloları)
+    B: Pivot tablo (satır boyutu seçilir; hücreler hedefe göre renkli; satıra tıkla → ayrıntı)
+    C: İstisnalar (grafik yok; sistem hedef dışı durumları bulur, önem sırasıyla listeler)
+  Veri: 60 günlük UYDURMA Başvuru/arama verisi, sabit tohumlu rastgele üretilir, bellekte durur.
+  Çalıştır: dosyaya çift tıkla.
+-->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>PROTOTİP · Yönetici panosu</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font:14px/1.4 system-ui,Segoe UI,sans-serif;color:#1f2937;background:#f3f4f6}
+  button{font:inherit;cursor:pointer;border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:4px 10px}
+  button.pri{background:#2563eb;border-color:#2563eb;color:#fff}
+  select{font:inherit;border:1px solid #d1d5db;border-radius:6px;padding:4px 6px;background:#fff}
+  h2{margin:0 0 8px;font-size:16px} h3{margin:0 0 6px;font-size:14px}
+  .muted{color:#6b7280}.small{font-size:12px}.row{display:flex;gap:8px;align-items:center}.grow{flex:1}.wrap{flex-wrap:wrap}
+  .topbar{height:48px;background:#111827;color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px}
+  .filters{background:#fff;border-bottom:1px solid #e5e7eb;padding:8px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  .filters label{font-size:12px;color:#6b7280}
+  .seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}.seg button.on{background:#1f2937;color:#fff}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px}
+  .page{padding:16px;max-width:1400px;margin:0 auto 80px}
+  .grid{display:grid;gap:12px}
+  table{border-collapse:collapse;width:100%;font-size:13px} th,td{padding:6px 8px;text-align:right;border-bottom:1px solid #f3f4f6;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left} th{font-size:12px;color:#6b7280;font-weight:600;cursor:pointer;user-select:none} tr.click{cursor:pointer} tr.click:hover{background:#f9fafb} tr.sel{background:#eff6ff}
+  .g{background:#dcfce7}.y{background:#fef3c7}.r{background:#fee2e2}
+  .kpi b{font-size:26px;display:block;font-variant-numeric:tabular-nums}.kpi .d{font-size:12px}.up{color:#047857}.down{color:#b91c1c}
+  .bar{height:22px;background:#2563eb;border-radius:4px;color:#fff;font-size:12px;padding:2px 8px;white-space:nowrap}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#e5e7eb}
+  .sev3{border-left:5px solid #dc2626}.sev2{border-left:5px solid #f59e0b}.sev1{border-left:5px solid #9ca3af}
+  #proto{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#f0abfc;color:#3b0764;border:2px dashed #7e22ce;
+    border-radius:999px;padding:6px 10px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:999;font-size:13px}
+  #proto button{background:#fae8ff;border-color:#7e22ce;color:#3b0764;padding:3px 9px;border-radius:999px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="proto"></div>
+<script>
+// ───────────── uydurma veri (sabit tohum) ─────────────
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=mulberry32(20261208);
+const gauss=()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const wpick=(arr,w)=>{let x=R()*w.reduce((a,b)=>a+b,0);for(let i=0;i<arr.length;i++){x-=w[i];if(x<=0)return arr[i]}return arr.at(-1)};
+const TEMS=['Elif','Burak','Selin','Can','Deniz','Merve','Emre','Gizem','Onur','Ece','Kerem','Seda','Tolga','Pınar','Umut'].map(ad=>({ad,hiz:.7+R()*.6,ulas:.95+R()*.1,conv:.9+R()*.2}));
+TEMS[3].hiz=2.6;            // Can: yavaş dönüyor
+TEMS[12].conv=.5;           // Tolga: randevuya az çeviriyor
+const KAMP=[{ad:'Meta · Diz ağrısı',kanal:'Meta formu',q:1.1,w:18},{ad:'Meta · Kalça protezi',kanal:'Meta formu',q:1,w:10},{ad:'Meta · Çocuk ortopedisi',kanal:'Meta formu',q:.25,w:9},
+  {ad:'CTWA · Bel fıtığı',kanal:'WhatsApp',q:1.2,w:16},{ad:'CTWA · Diz ağrısı',kanal:'WhatsApp',q:1.15,w:14},{ad:'Google · ortopedi doktoru',kanal:'Google formu',q:1.3,w:8},
+  {ad:'Google · menisküs',kanal:'Google formu',q:1.1,w:5},{ad:'Web formu · organik',kanal:'Web formu',q:.9,w:6},{ad:'Telefon · kaynak bilinmiyor',kanal:'Telefon',q:1.2,w:14}];
+const SUBE=['Kadıköy','Şişli','Bakırköy'], SUBEW=[45,35,20], SUBEGEL={Kadıköy:.74,Şişli:.7,Bakırköy:.62};
+const KANALLAR=[...new Set(KAMP.map(k=>k.kanal))];
+const ROWS=[], CALLS=[];
+for(let g=0;g<60;g++){
+  const pazar=(g%7)===2, n=pazar?0:Math.round((g%7===3?320:560)+R()*140);
+  for(let i=0;i<n;i++){
+    const k=wpick(KAMP,KAMP.map(x=>x.w)), t=TEMS[Math.floor(R()*TEMS.length)], sube=wpick(SUBE,SUBEW);
+    const ilk = k.kanal==='Telefon'?null:Math.max(.3,2.4*t.hiz*Math.exp(gauss()*.75));
+    const ulasti=R()<.78*t.ulas, randevu=ulasti&&R()<.42*k.q*t.conv;
+    let sonuc=null; if(randevu){ sonuc = g<2?'bekliyor' : (sube==='Bakırköy'&&g<10&&R()<.25)?'isaretsiz' : R()<SUBEGEL[sube]?'geldi':'gelmedi'; }
+    let asama; if(!ulasti) asama=g>=3?'Ulaşılamadı':'Yeni'; else if(!randevu) asama=(g>=30||R()<.55)?'İlgilenmiyor':'Ulaşıldı';
+    else asama = sonuc==='geldi'?'Geldi':sonuc==='gelmedi'?'Ulaşıldı':'Randevu verildi';
+    ROWS.push({g,kamp:k.ad,kanal:k.kanal,sube,tem:t.ad,ilk,ulasti,randevu,sonuc,asama,takipGecti:asama==='Ulaşıldı'&&R()<.18});
+  }
+  const nc=pazar?0:Math.round(250+R()*80), missP=g%7===0?.17:.09;
+  for(let i=0;i<nc;i++){ if(R()>=missP){CALLS.push({g,kacan:false});continue;}
+    const t=TEMS[Math.floor(R()*TEMS.length)]; CALLS.push({g,kacan:true,tem:t.ad,geri:R()<.9?Math.max(1,6*t.hiz*Math.exp(gauss()*.8)):null}); }
+}
+const KALITE=Object.fromEntries(TEMS.map(t=>[t.ad,{ort:+(3.2+R()*1.4).toFixed(1),say:Math.round(4+R()*14)}])); KALITE.Tolga.ort=2.9;
+const PUANLANACAK=37;
+const SIMDI={durum:Object.fromEntries(TEMS.map((t,i)=>[t.ad,i===4||i===9?'Molada':i===14?'Çevrimdışı':'Müsait'])),ortak:6,
+  geciken:[{kisi:'M. Öztürk',tip:'Form ilk dönüş',gec:7,sahip:'ortak'},{kisi:'S. Kılıç',tip:'Kaçan arama',gec:22,sahip:'Can'},{kisi:'H. Yıldız',tip:'Takip tarihi',gec:35,sahip:'Can'},
+           {kisi:'F. Şahin',tip:'WhatsApp ilk dönüş',gec:2,sahip:'ortak'},{kisi:'K. Doğan',tip:'Kaçan arama',gec:4,sahip:'Tolga'}]};
+// ───────────── durum + filtre ─────────────
+const S={f:{gun:7,sube:'Tümü',kanal:'Tümü',tem:'Tümü'},dim:'tem',sort:null,sel:null,dismiss:{},assigned:{}};
+const inWin=(g,off=0)=>g>=off&&g<off+S.f.gun;
+function filt(off=0,extra={}){ const f={...S.f,...extra}; return ROWS.filter(r=>inWin(r.g,off)&&(f.sube==='Tümü'||r.sube===f.sube)&&(f.kanal==='Tümü'||r.kanal===f.kanal)&&(f.tem==='Tümü'||r.tem===f.tem)); }
+function fcalls(off=0,extra={}){ const f={...S.f,...extra}; if(f.kanal!=='Tümü'&&f.kanal!=='Telefon') return [];
+  return CALLS.filter(c=>inWin(c.g,off)&&(f.tem==='Tümü'||!c.kacan||c.tem===f.tem)); }
+const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
+const pct=(a,b)=>b?a/b*100:null;
+function M(rows,calls){
+  const il=rows.filter(r=>r.ilk!=null).map(r=>r.ilk), rd=rows.filter(r=>r.randevu), son=rd.filter(r=>r.sonuc==='geldi'||r.sonuc==='gelmedi');
+  const kac=calls.filter(c=>c.kacan);
+  return {n:rows.length, ilkMed:med(il), hedef5:pct(il.filter(x=>x<=5).length,il.length), ulasma:pct(rows.filter(r=>r.ulasti).length,rows.length),
+    randevu:pct(rd.length,rows.length), gelme:pct(son.filter(r=>r.sonuc==='geldi').length,son.length), isaretsiz:rd.filter(r=>r.sonuc==='isaretsiz').length,
+    kacanOran:calls.length?pct(kac.length,calls.length):null, geri15:kac.length?pct(kac.filter(c=>c.geri!=null&&c.geri<=15).length,kac.length):null,
+    kacanSay:kac.length, cagri:calls.length};
+}
+// renk: hedefi olanlar sabit eşik; hedefi olmayanlar ekip ortalamasına göre
+const HEDEF={hedef5:[85,70],geri15:[85,70]};
+function heat(key,v,avg){ if(v==null) return ''; if(HEDEF[key]) return v>=HEDEF[key][0]?'g':v>=HEDEF[key][1]?'y':'r';
+  if(key==='kacanOran') return v<=10?'g':v<=14?'y':'r';
+  if(key==='ilkMed') return v<=5?'g':v<=8?'y':'r';
+  if(avg==null) return ''; const rel=v/avg; return rel>=.9?'':rel>=.75?'y':'r'; }
+const fmt={n:v=>v.toLocaleString('tr-TR'),ilkMed:v=>v==null?'—':v.toFixed(1)+' dk',p:v=>v==null?'—':'%'+v.toFixed(0)};
+const COLS=[['n','Başvuru',fmt.n],['ilkMed','İlk dönüş (medyan)',fmt.ilkMed],['hedef5','5 dk içinde',fmt.p],['ulasma','Ulaşma',fmt.p],['randevu','Randevuya dönüşme',fmt.p],['gelme','Randevuya gelme',fmt.p]];
+// ───────────── ortak parçalar ─────────────
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function topbar(t){ return `<div class="topbar"><b>Poliklinik CRM</b><span class="muted">· ${t}</span><span class="grow"></span><span class="small">Süpervizör: Ayşe</span></div>`; }
+function filters(){
+  const sel=(k,opts)=>`<select data-f="${k}">${['Tümü',...opts].map(o=>`<option ${S.f[k]===o?'selected':''}>${o}</option>`).join('')}</select>`;
+  return `<div class="filters"><span class="seg">${[[1,'Bugün'],[7,'7 gün'],[30,'30 gün']].map(([g,l])=>`<button class="${S.f.gun===g?'on':''}" data-act="gun" data-v="${g}">${l}</button>`).join('')}</span>
+    <label>Şube ${sel('sube',SUBE)}</label><label>Kanal ${sel('kanal',KANALLAR)}</label><label>Temsilci ${sel('tem',TEMS.map(t=>t.ad))}</label>
+    <span class="grow"></span><span class="small muted">Kıyas: önceki ${S.f.gun===1?'gün':S.f.gun+' gün'} · <span class="pill g">hedefte</span> <span class="pill y">yakın</span> <span class="pill r">hedef dışı</span></span></div>`;
+}
+function spark(vals,w=120,h=28){ const v=vals.filter(x=>x!=null); if(v.length<2) return ''; const mx=Math.max(...v),mn=Math.min(...v),rg=mx-mn||1;
+  const pts=vals.map((x,i)=>x==null?null:`${(i/(vals.length-1)*w).toFixed(1)},${(h-2-(x-mn)/rg*(h-4)).toFixed(1)}`).filter(Boolean).join(' ');
+  return `<svg width="${w}" height="${h}"><polyline points="${pts}" fill="none" stroke="#2563eb" stroke-width="1.5"/></svg>`; }
+function daily(key,extra={}){ const out=[]; for(let g=Math.max(S.f.gun,7)-1;g>=0;g--){ const rows=ROWS.filter(r=>r.g===g&&(S.f.sube==='Tümü'||r.sube===S.f.sube)&&(S.f.kanal==='Tümü'||r.kanal===S.f.kanal)&&((extra.tem||S.f.tem)==='Tümü'||r.tem===(extra.tem||S.f.tem))&&(!extra.kamp||r.kamp===extra.kamp));
+  const calls=CALLS.filter(c=>c.g===g&&((extra.tem||S.f.tem)==='Tümü'||!c.kacan||c.tem===(extra.tem||S.f.tem))); out.push(rows.length||calls.length?M(rows,calls)[key]:null);} return out; }
+function delta(cur,prev,lowerBetter){ if(cur==null||prev==null) return ''; const d=cur-prev; if(Math.abs(d)<.5) return `<span class="d muted">≈ önceki dönem</span>`;
+  const good=lowerBetter?d<0:d>0; return `<span class="d ${good?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(1)} önceki döneme göre</span>`; }
+function funnel(rows){ const n=rows.length, u=rows.filter(r=>r.ulasti).length, rd=rows.filter(r=>r.randevu).length, gl=rows.filter(r=>r.sonuc==='geldi').length;
+  return [['Başvuru',n],['Ulaşıldı',u],['Randevu verildi',rd],['Geldi',gl]].map(([l,v],i,a)=>`<div class="row" style="margin:4px 0"><span style="width:110px" class="small">${l}</span>
+    <div class="grow"><div class="bar" style="width:${Math.max(4,v/n*100)}%">${v.toLocaleString('tr-TR')}</div></div><span class="small muted" style="width:70px;text-align:right">${i?'%'+(v/a[i-1][1]*100).toFixed(0)+' geçiş':''}</span></div>`).join(''); }
+function stageWait(rows){ const all=ROWS.filter(r=>(S.f.sube==='Tümü'||r.sube===S.f.sube)&&(S.f.kanal==='Tümü'||r.kanal===S.f.kanal)&&(S.f.tem==='Tümü'||r.tem===S.f.tem));
+  const takip=all.filter(r=>r.takipGecti&&r.g<30).length, isr=all.filter(r=>r.sonuc==='isaretsiz').length, yeni=all.filter(r=>r.asama==='Yeni'&&r.g>=1).length, zam=all.filter(r=>r.asama==='Ulaşıldı'&&r.g>=21&&r.g<30).length;
+  return [['Takip tarihi geçmiş (Ulaşıldı)',takip,'r'],['Randevusu geçti, geldi/gelmedi işaretlenmemiş',isr,'r'],['1 günden uzun "Yeni"de',yeni,'y'],['30 gün zaman aşımına 9 günden az kalan',zam,'y']]; }
+function groupBy(dim,rows,calls){ const keys = dim==='tem'?TEMS.map(t=>t.ad):dim==='kamp'?KAMP.map(k=>k.ad):dim==='sube'?SUBE:dim==='kanal'?KANALLAR:[...Array(S.f.gun).keys()];
+  return keys.map(k=>{ const rs=rows.filter(r=>(dim==='gun'?r.g:r[dim])===k); const cs=dim==='tem'?calls.filter(c=>c.kacan&&c.tem===k):dim==='gun'?calls.filter(c=>c.g===k):[];
+    return {k:dim==='gun'?(k===0?'Bugün':k===1?'Dün':k+' gün önce'):k, raw:k, m:M(rs,cs), rows:rs}; }).filter(x=>x.m.n>0); }
+
+// ───────────── Varyant A: tek sayfa ─────────────
+function VariantA(){
+  const rows=filt(), calls=fcalls(), m=M(rows,calls), p=M(filt(S.f.gun),fcalls(S.f.gun));
+  const kpi=(l,key,f,lower,hint)=>`<div class="card kpi ${heat(key,m[key],p[key])}"><div class="small muted">${l}</div><b>${f(m[key])}</b>${delta(m[key],p[key],lower)}<div>${spark(daily(key))}</div><div class="small muted">${hint||''}</div></div>`;
+  const byK=groupBy('kamp',rows,calls), byT=groupBy('tem',rows,calls);
+  const tbl=(list,extraCols=[])=>`<table><tr><th></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}${extraCols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${list.map(x=>`<tr><td>${esc(x.k)}</td>${COLS.map(([k,,f])=>`<td class="${k==='n'?'':heat(k,x.m[k],m[k])}">${f(x.m[k])}</td>`).join('')}${extraCols.map(c=>c[1](x)).join('')}</tr>`).join('')}</table>`;
+  const live=SIMDI, mus=Object.values(live.durum).filter(d=>d==='Müsait').length;
+  return topbar('Pano')+filters()+`<div class="page">
+   <div class="card" style="margin-bottom:12px;background:#111827;color:#fff"><div class="row wrap" style="gap:24px">
+     <b>ŞİMDİ</b><span>🟢 Müsait <b>${mus}</b>/15</span><span>🟡 Molada <b>${Object.values(live.durum).filter(d=>d==='Molada').length}</b></span>
+     <span>Ortak kuyrukta <b>${live.ortak}</b></span><span style="color:#fca5a5">⏱ Hedefi aşan <b>${live.geciken.length}</b></span><span class="grow"></span>
+     <button data-act="toggleLive">${S.liveOpen?'Gizle':'Geciken işleri göster'}</button></div>
+     ${S.liveOpen?`<table style="margin-top:8px;color:#fff">${live.geciken.map((x,i)=>`<tr><td>${x.kisi}</td><td>${x.tip}</td><td style="color:#fca5a5">+${x.gec} dk</td><td>${S.assigned[i]?'→ '+S.assigned[i]:x.sahip}</td>
+       <td><select data-assign="${i}"><option>Ata…</option>${TEMS.filter(t=>live.durum[t.ad]==='Müsait').map(t=>`<option>${t.ad}</option>`).join('')}</select></td></tr>`).join('')}</table>`:''}</div>
+   <div class="grid" style="grid-template-columns:repeat(6,1fr)">
+     ${kpi('Başvuru','n',fmt.n,false)}${kpi('İlk dönüş (medyan)','ilkMed',fmt.ilkMed,true,'form + WhatsApp, hedef 5 dk')}${kpi('5 dk içinde dönülen','hedef5',fmt.p,false)}
+     ${kpi('Kaçan arama oranı','kacanOran',fmt.p,true,S.f.sube!=='Tümü'?'Şube filtresi aramalara uygulanmaz':'')}${kpi('Kaçan aramaya 15 dk içinde dönüş','geri15',fmt.p,false)}${kpi('Randevuya gelme','gelme',fmt.p,false)}</div>
+   <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:12px">
+     <div class="card"><h2>Dönüşüm hunisi</h2>${funnel(rows)}</div>
+     <div class="card"><h2>Aşamada bekleyenler</h2><table>${stageWait(rows).map(([l,v,c])=>`<tr><td>${l}</td><td class="${v?c:''}"><b>${v}</b></td></tr>`).join('')}</table>
+       <div class="small muted" style="margin-top:6px">Sayıya tıklayınca liste açılır (prototipte yok).</div></div></div>
+   <div class="card" style="margin-top:12px"><h2>Kampanyalar</h2>${tbl(byK)}</div>
+   <div class="card" style="margin-top:12px"><h2>Temsilciler</h2>${tbl(byT,[['Kaçan aramaya 15 dk',x=>`<td class="${heat('geri15',x.m.geri15)}">${fmt.p(x.m.geri15)}</td>`],['Kalite puanı',x=>`<td>${KALITE[x.raw].ort} <span class="small muted">(${KALITE[x.raw].say})</span></td>`],['Durum',x=>`<td>${SIMDI.durum[x.raw]}</td>`]])}
+     <div class="small muted" style="margin-top:6px">Puanlanmayı bekleyen kayıt: <b>${PUANLANACAK}</b></div></div></div>`;
+}
+
+// ───────────── Varyant B: pivot tablo ─────────────
+const DIMS={tem:'Temsilci',kamp:'Kampanya',sube:'Şube',kanal:'Kanal',gun:'Gün'};
+function VariantB(){
+  const rows=filt(), calls=fcalls(), m=M(rows,calls);
+  let list=groupBy(S.dim,rows,calls); const extra=S.dim==='tem'?[['geri15','Kaçan aramaya 15 dk',fmt.p],['kalite','Kalite puanı',v=>v==null?'—':v.toFixed(1)]]:S.dim==='gun'?[['kacanOran','Kaçan arama',fmt.p]]:[];
+  list.forEach(x=>{ if(S.dim==='tem') x.m.kalite=KALITE[x.raw].ort; });
+  const cols=[...COLS,...extra];
+  if(S.sort){ const [k,dir]=S.sort; list.sort((a,b)=>((a.m[k]??-1)-(b.m[k]??-1))*dir); }
+  const sel=list.find(x=>String(x.raw)===String(S.sel));
+  return topbar('Pano')+filters()+`<div class="page"><div class="row" style="margin-bottom:10px"><b>Satırlar:</b>
+     <span class="seg">${Object.entries(DIMS).map(([k,l])=>`<button class="${S.dim===k?'on':''}" data-act="dim" data-v="${k}">${l}</button>`).join('')}</span>
+     <span class="grow"></span><span class="pill r" title="Şu an hedefi aşan iş">⏱ ${SIMDI.geciken.length} geciken iş</span><span class="pill">Ortak kuyruk ${SIMDI.ortak}</span><span class="pill">Puanlanacak ${PUANLANACAK}</span></div>
+   <div class="grid" style="grid-template-columns:${sel?'1fr 380px':'1fr'}">
+   <div class="card" style="overflow:auto"><table><tr><th>${DIMS[S.dim]}</th>${cols.map(([k,l])=>`<th data-act="sort" data-v="${k}">${l}${S.sort&&S.sort[0]===k?(S.sort[1]>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+     <tr style="background:#f9fafb;font-weight:600"><td>Toplam / ekip</td>${cols.map(([k,,f])=>`<td>${k==='kalite'?'—':f(m[k])}</td>`).join('')}</tr>
+     ${list.map(x=>`<tr class="click ${sel===x?'sel':''}" data-act="row" data-v="${esc(x.raw)}"><td>${esc(x.k)}</td>${cols.map(([k,,f])=>`<td class="${k==='n'||k==='kalite'?(k==='kalite'&&x.m.kalite<3.2?'r':''):heat(k,x.m[k],m[k])}">${f(x.m[k])}</td>`).join('')}</tr>`).join('')}</table>
+     <div class="small muted" style="margin-top:8px">Sütun başlığına tıklayarak sırala. Satıra tıklayınca ayrıntı açılır.</div></div>
+   ${sel?`<div class="card"><div class="row"><h2 class="grow">${esc(sel.k)}</h2><button data-act="row" data-v="">✕</button></div>
+     <h3>Huni</h3>${funnel(sel.rows)}
+     <h3 style="margin-top:12px">Günlük eğilim</h3>
+     ${[['hedef5','5 dk içinde'],['randevu','Randevuya dönüşme'],['gelme','Randevuya gelme']].map(([k,l])=>`<div class="row small"><span style="width:130px">${l}</span>${spark(daily(k,S.dim==='tem'?{tem:sel.raw}:S.dim==='kamp'?{kamp:sel.raw}:{}),200,30)}</div>`).join('')}
+     ${S.dim==='tem'?`<h3 style="margin-top:12px">Kalite</h3><div class="small">Ortalama ${KALITE[sel.raw].ort} / 5 · ${KALITE[sel.raw].say} puanlı kayıt</div>
+       <div class="row" style="margin-top:8px"><button>Kayıtlarını dinle ve puanla</button><button>Başvurularını gör</button></div>`:''}
+     ${S.dim==='kamp'?`<div class="row" style="margin-top:12px"><button>Bu kampanyanın Başvurularını gör</button></div>`:''}</div>`:''}
+   </div></div>`;
+}
+
+// ───────────── Varyant C: istisnalar ─────────────
+function issues(){
+  const rows=filt(), calls=fcalls(), m=M(rows,calls), out=[];
+  SIMDI.geciken.forEach((x,i)=>{ if(!S.assigned[i]) out.push({id:'g'+i,sev:3,live:true,t:`${x.kisi}: ${x.tip} hedefi ${x.gec} dk aşıldı`,d:`Sahibi: ${x.sahip}. Otomatik devir yok, elle atanmalı.`,assign:i}); });
+  groupBy('tem',rows,calls).forEach(x=>{
+    if(x.m.hedef5!=null&&x.m.hedef5<70) out.push({id:'t5'+x.raw,sev:3,t:`${x.k}: 5 dk içinde ilk dönüş %${x.m.hedef5.toFixed(0)} (hedef %85)`,d:`Medyan ${x.m.ilkMed.toFixed(1)} dk (ekip ${m.ilkMed.toFixed(1)} dk) · ${x.m.n} Başvuru`,sp:daily('hedef5',{tem:x.raw}),btn:['Başvurularını gör']});
+    if(x.m.randevu!=null&&m.randevu&&x.m.randevu<m.randevu*.75&&x.m.n>=20) out.push({id:'tr'+x.raw,sev:2,t:`${x.k}: randevuya dönüşme %${x.m.randevu.toFixed(0)} (ekip %${m.randevu.toFixed(0)})`,d:`Kalite puanı ${KALITE[x.raw].ort} / 5 · ${KALITE[x.raw].say} puanlı kayıt`,sp:daily('randevu',{tem:x.raw}),btn:['Kayıtlarını dinle ve puanla']});
+    if(x.m.geri15!=null&&x.m.geri15<70&&x.m.kacanSay>=3) out.push({id:'tg'+x.raw,sev:2,t:`${x.k}: kaçan aramalara 15 dk içinde dönüş %${x.m.geri15.toFixed(0)}`,d:`${x.m.kacanSay} kaçan arama`,btn:['Aramaları gör']}); });
+  groupBy('kamp',rows,calls).forEach(x=>{ if(x.m.n>=30&&m.randevu&&x.m.randevu<m.randevu*.5) out.push({id:'k'+x.raw,sev:2,t:`${x.k}: randevuya dönüşme %${x.m.randevu.toFixed(0)} (${x.m.n} Başvuru)`,d:`Ekip ortalaması %${m.randevu.toFixed(0)}. Reklam hedeflemesi ya da form soruları gözden geçirilmeli.`,sp:daily('randevu',{kamp:x.raw}),btn:['Başvuruları gör']}); });
+  SUBE.forEach(s=>{ const n=ROWS.filter(r=>r.sube===s&&r.sonuc==='isaretsiz').length; if(n&&(S.f.sube==='Tümü'||S.f.sube===s)) out.push({id:'s'+s,sev:2,t:`${s}: ${n} randevu için geldi/gelmedi işaretlenmemiş`,d:'Resepsiyon işaretlemezse gelme oranı ölçülemez.',btn:['Listeyi gör']}); });
+  const dw=daily('kacanOran'); const mx=Math.max(...dw.filter(x=>x!=null)); if(mx>14) out.push({id:'kac',sev:1,t:`Kaçan arama oranı bazı günlerde yükseliyor (en yüksek %${mx.toFixed(0)})`,d:'Pazartesi sabahları yoğun; mola planı gözden geçirilebilir.',sp:dw});
+  if(PUANLANACAK>20) out.push({id:'q',sev:1,t:`${PUANLANACAK} kayıt puanlanmayı bekliyor`,d:'Kalite puanları güncel değil.',btn:['Puanlamaya başla']});
+  return {list:out.filter(x=>!S.dismiss[x.id]).sort((a,b)=>b.sev-a.sev),m};
+}
+function VariantC(){
+  const {list,m}=issues(); const ok=[['5 dk içinde dönülen','hedef5'],['Kaçan aramaya 15 dk içinde dönüş','geri15'],['Kaçan arama oranı','kacanOran'],['İlk dönüş (medyan)','ilkMed']];
+  return topbar('Pano')+filters()+`<div class="page" style="max-width:960px">
+   <div class="row wrap" style="gap:28px;margin-bottom:16px">${[['Başvuru',fmt.n(m.n)],['5 dk içinde',fmt.p(m.hedef5),heat('hedef5',m.hedef5)],['Randevuya dönüşme',fmt.p(m.randevu)],['Randevuya gelme',fmt.p(m.gelme)],['Kaçan arama',fmt.p(m.kacanOran),heat('kacanOran',m.kacanOran)]]
+     .map(([l,v,c])=>`<div><div class="small muted">${l}</div><b style="font-size:22px" class="${c||''}">${v}</b></div>`).join('')}</div>
+   <h2>${list.length} konu dikkat istiyor</h2>
+   ${list.map(x=>`<div class="card sev${x.sev}" style="margin-bottom:10px"><div class="row"><b class="grow">${x.live?'⏱ ':''}${esc(x.t)}</b>${x.sp?spark(x.sp):''}</div>
+     <div class="small muted">${esc(x.d)}</div><div class="row" style="margin-top:8px">
+     ${x.assign!=null?`<select data-assign="${x.assign}"><option>Ata…</option>${TEMS.filter(t=>SIMDI.durum[t.ad]==='Müsait').map(t=>`<option>${t.ad}</option>`).join('')}</select>`:''}
+     ${(x.btn||[]).map(b=>`<button>${b}</button>`).join('')}<span class="grow"></span><button class="small" data-act="dismiss" data-v="${x.id}">Gördüm, gizle</button></div></div>`).join('')}
+   <details style="margin-top:16px"><summary>Hedefte olanlar</summary><div class="card">${ok.filter(([,k])=>heat(k,m[k])==='g').map(([l,k])=>`<div>✅ ${l}: ${k==='ilkMed'?fmt.ilkMed(m[k]):fmt.p(m[k])}</div>`).join('')||'—'}</div></details></div>`;
+}
+
+// ───────────── olaylar + varyant seçici ─────────────
+const NAMES={A:'Tek sayfa',B:'Pivot tablo',C:'İstisnalar'};
+const variant=()=>{const v=new URLSearchParams(location.search).get('variant');return NAMES[v]?v:'A'};
+function setVariant(v){const u=new URL(location);u.searchParams.set('variant',v);history.replaceState(null,'',u);render()}
+function render(){ const v=variant(); $('#app').innerHTML=({A:VariantA,B:VariantB,C:VariantC})[v]();
+  $('#proto').innerHTML=`<b>PROTOTİP</b><button data-act="prev">‹</button><b>${v} (${NAMES[v]})</b><button data-act="next">›</button><span class="small">veri uydurma</span>`; }
+document.addEventListener('click',e=>{ const el=e.target.closest('[data-act]'); if(!el) return; const a=el.dataset.act, v=el.dataset.v;
+  if(a==='gun') S.f.gun=+v; else if(a==='dim'){S.dim=v;S.sel=null;S.sort=null} else if(a==='row') S.sel=v||null;
+  else if(a==='sort') S.sort=S.sort&&S.sort[0]===v?[v,-S.sort[1]]:[v,-1]; else if(a==='dismiss') S.dismiss[v]=1; else if(a==='toggleLive') S.liveOpen=!S.liveOpen;
+  else if(a==='prev'||a==='next'){const vs=['A','B','C'],i=vs.indexOf(variant());return setVariant(vs[(i+(a==='next'?1:2))%3]);}
+  render(); });
+document.addEventListener('change',e=>{ const el=e.target; if(el.dataset.f){S.f[el.dataset.f]=el.value;S.sel=null} else if(el.dataset.assign!=null&&el.value!=='Ata…') S.assigned[el.dataset.assign]=el.value; render(); });
+document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if(e.key==='ArrowLeft'){const vs=['A','B','C'];setVariant(vs[(vs.indexOf(variant())+2)%3])} if(e.key==='ArrowRight'){const vs=['A','B','C'];setVariant(vs[(vs.indexOf(variant())+1)%3])} });
+render();
+</script>
+</body>
+</html>
