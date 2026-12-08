@@ -80,7 +80,7 @@ const SIMDI={durum:Object.fromEntries(TEMS.map((t,i)=>[t.ad,i===4||i===9?'Molada
   geciken:[{kisi:'M. Öztürk',tip:'Form ilk dönüş',gec:7,sahip:'ortak'},{kisi:'S. Kılıç',tip:'Kaçan arama',gec:22,sahip:'Can'},{kisi:'H. Yıldız',tip:'Takip tarihi',gec:35,sahip:'Can'},
            {kisi:'F. Şahin',tip:'WhatsApp ilk dönüş',gec:2,sahip:'ortak'},{kisi:'K. Doğan',tip:'Kaçan arama',gec:4,sahip:'Tolga'}]};
 // ───────────── durum + filtre ─────────────
-const S={f:{gun:7,sube:'Tümü',kanal:'Tümü',tem:'Tümü'},dim:'tem',sort:null,sel:null,dismiss:{},assigned:{}};
+const S={f:{gun:7,sube:'Tümü',kanal:'Tümü',tem:'Tümü'},dim:'tem',sort:null,sel:null,dismiss:{},assigned:{},devir:null,devredildi:{}};
 const inWin=(g,off=0)=>g>=off&&g<off+S.f.gun;
 function filt(off=0,extra={}){ const f={...S.f,...extra}; return ROWS.filter(r=>inWin(r.g,off)&&(f.sube==='Tümü'||r.sube===f.sube)&&(f.kanal==='Tümü'||r.kanal===f.kanal)&&(f.tem==='Tümü'||r.tem===f.tem)); }
 function fcalls(off=0,extra={}){ const f={...S.f,...extra}; if(f.kanal!=='Tümü'&&f.kanal!=='Telefon') return [];
@@ -142,8 +142,11 @@ function VariantA(){
      <b>ŞİMDİ</b><span>🟢 Müsait <b>${mus}</b>/15</span><span>🟡 Molada <b>${Object.values(live.durum).filter(d=>d==='Molada').length}</b></span>
      <span>Ortak kuyrukta <b>${live.ortak}</b></span><span style="color:#fca5a5">⏱ Hedefi aşan <b>${live.geciken.length}</b></span><span class="grow"></span>
      <button data-act="toggleLive">${S.liveOpen?'Gizle':'Geciken işleri göster'}</button></div>
+     ${TEMS.filter(t=>live.durum[t.ad]==='Çevrimdışı'&&!S.devredildi[t.ad]).map(t=>`<div class="row" style="margin-top:8px;color:#fde68a">⚠ <b>${t.ad}</b> bugün giriş yapmadı · bugün için planlı <b>${gorevlerOf(t.ad).length}</b> işi var
+       <button data-act="devirAc" data-v="${t.ad}">İşlerini devret</button></div>`).join('')}
      ${S.liveOpen?`<table style="margin-top:8px;color:#fff">${live.geciken.map((x,i)=>`<tr><td>${x.kisi}</td><td>${x.tip}</td><td style="color:#fca5a5">+${x.gec} dk</td><td>${S.assigned[i]?'→ '+S.assigned[i]:x.sahip}</td>
        <td><select data-assign="${i}"><option>Ata…</option>${TEMS.filter(t=>live.durum[t.ad]==='Müsait').map(t=>`<option>${t.ad}</option>`).join('')}</select></td></tr>`).join('')}</table>`:''}</div>
+   ${devirPanel()}
    <div class="grid" style="grid-template-columns:repeat(6,1fr)">
      ${kpi('Başvuru','n',fmt.n,false)}${kpi('İlk dönüş (medyan)','ilkMed',fmt.ilkMed,true,'form + WhatsApp, hedef 5 dk')}${kpi('5 dk içinde dönülen','hedef5',fmt.p,false)}
      ${kpi('Kaçan arama oranı','kacanOran',fmt.p,true,S.f.sube!=='Tümü'?'Şube filtresi aramalara uygulanmaz':'')}${kpi('Kaçan aramaya 15 dk içinde dönüş','geri15',fmt.p,false)}${kpi('Randevuya gelme','gelme',fmt.p,false)}</div>
@@ -152,8 +155,36 @@ function VariantA(){
      <div class="card"><h2>Aşamada bekleyenler</h2><table>${stageWait(rows).map(([l,v,c])=>`<tr><td>${l}</td><td class="${v?c:''}"><b>${v}</b></td></tr>`).join('')}</table>
        <div class="small muted" style="margin-top:6px">Sayıya tıklayınca liste açılır (prototipte yok).</div></div></div>
    <div class="card" style="margin-top:12px"><h2>Kampanyalar</h2>${tbl(byK)}</div>
-   <div class="card" style="margin-top:12px"><h2>Temsilciler</h2>${tbl(byT,[['Kaçan aramaya 15 dk',x=>`<td class="${heat('geri15',x.m.geri15)}">${fmt.p(x.m.geri15)}</td>`],['Kalite puanı',x=>`<td>${KALITE[x.raw].ort} <span class="small muted">(${KALITE[x.raw].say})</span></td>`],['Durum',x=>`<td>${SIMDI.durum[x.raw]}</td>`]])}
+   <div class="card" style="margin-top:12px"><h2>Temsilciler</h2>${tbl(byT,[['Kaçan aramaya 15 dk',x=>`<td class="${heat('geri15',x.m.geri15)}">${fmt.p(x.m.geri15)}</td>`],['Kalite puanı',x=>`<td>${KALITE[x.raw].ort} <span class="small muted">(${KALITE[x.raw].say})</span></td>`],['Durum',x=>`<td>${SIMDI.durum[x.raw]}</td>`],['Bugünkü işler',x=>`<td>${S.devredildi[x.raw]?'<span class="small muted">devredildi</span>':gorevlerOf(x.raw).length} <button class="small" data-act="devirAc" data-v="${x.raw}">Devret</button></td>`]])}
      <div class="small muted" style="margin-top:6px">Puanlanmayı bekleyen kayıt: <b>${PUANLANACAK}</b></div></div></div>`;
+}
+
+// ───────────── iş devri (işe gelmeyen Temsilci) ─────────────
+const GOREV_TIP=['Takip tarihi geldi','2. deneme zamanı','3. deneme zamanı','Kaçan aramaya geri dönüş','Gelmedi → yeniden randevu ver','Cevap bekleyen WhatsApp'];
+const KISI_AD=['A. Kaya','B. Er','C. Tan','D. Uz','E. Ak','F. Su','G. Oral','H. Ay','İ. Gök','K. Ece','L. Sarı','N. Kurt','O. Taş','R. Bal'];
+const GOREV_CACHE={};
+function gorevlerOf(ad){ if(GOREV_CACHE[ad]) return GOREV_CACHE[ad]; const r=mulberry32([...ad].reduce((a,c)=>a*31+c.charCodeAt(0),7)); const n=ad==='Umut'?9:3+Math.floor(r()*7);
+  return GOREV_CACHE[ad]=Array.from({length:n},(_,i)=>({id:ad+i,kisi:KISI_AD[Math.floor(r()*KISI_AD.length)],tip:GOREV_TIP[Math.floor(r()*GOREV_TIP.length)],
+    saat:String(9+Math.floor(r()*9)).padStart(2,'0')+':'+(r()<.5?'00':'30')})).sort((a,b)=>a.saat.localeCompare(b.saat)); }
+const acikBasvuru=ad=>40+([...ad].reduce((a,c)=>a+c.charCodeAt(0),0)%40);
+function devirPanel(){
+  const d=S.devir; if(!d) return ''; const list=gorevlerOf(d.tem), mus=TEMS.filter(t=>SIMDI.durum[t.ad]==='Müsait'&&t.ad!==d.tem).map(t=>t.ad);
+  const radio=(k,v,l)=>`<label style="display:block;margin:3px 0"><input type="radio" name="${k}" data-devir="${k}" value="${v}" ${d[k]===v?'checked':''} ${d.done?'disabled':''}> ${l}</label>`;
+  return `<div class="card" style="margin-bottom:12px;border:2px solid #f59e0b"><div class="row"><h2 class="grow">${d.tem}: bugünkü işlerin devri</h2><button data-act="devirKapat">✕</button></div>
+   <div class="grid" style="grid-template-columns:1.3fr 1fr">
+   <table><tr><th>${d.done?'':'<input type="checkbox" data-act="devirHepsi" '+(list.every(x=>d.sec[x.id])?'checked':'')+'>'}</th><th>Saat</th><th>Kişi</th><th>İş</th><th>${d.done?'Kime':''}</th></tr>
+     ${list.map(x=>`<tr><td>${d.done?'':`<input type="checkbox" data-act="devirSec" data-v="${x.id}" ${d.sec[x.id]?'checked':''}>`}</td><td>${x.saat}</td><td>${x.kisi}</td><td style="text-align:left">${x.tip}</td>
+       <td>${d.done?(d.done[x.id]?'→ '+d.done[x.id]:'<span class="muted">'+d.tem+'\'de kaldı</span>'):''}</td></tr>`).join('')}</table>
+   <div><h3>Nereye?</h3>
+     ${radio('hedef','dagit',`Müsait Temsilcilere sırayla dağıt (${mus.length} kişi)`)}
+     ${radio('hedef','kisi',`Tek Temsilciye: <select data-devir="kisi" ${d.done?'disabled':''}>${mus.map(a=>`<option ${d.kisi===a?'selected':''}>${a}</option>`).join('')}</select>`)}
+     ${radio('hedef','ortak','Ortak kuyruğa bırak (müsait olan alır)')}
+     <h3 style="margin-top:12px">Başvuruların sahibi</h3>
+     ${radio('sahip','gecici',`${d.tem} kalır; yalnızca bugünkü işler devredilir`)}
+     ${radio('sahip','kalici',`Sahiplik de devredilir (${d.tem}'in ${acikBasvuru(d.tem)} açık Başvurusu; uzun izin/ayrılık için)`)}
+     ${d.done?`<p style="background:#dcfce7;padding:8px;border-radius:6px">✅ ${Object.keys(d.done).length} iş devredildi${d.sahip==='kalici'?`, ${acikBasvuru(d.tem)} Başvurunun sahibi değişti`:''}. İşi alanların gelen kutusuna "Görev" olarak düştü. Devir erişim kaydına yazıldı.</p>`
+       :`<p><button class="pri" data-act="devirUygula" ${list.some(x=>d.sec[x.id])?'':'disabled'}>Seçili ${list.filter(x=>d.sec[x.id]).length} işi devret</button></p>`}
+     <div class="small muted">Devredilen işi kim yaparsa ölçütler (ilk dönüş, randevu) ona yazılır.</div></div></div></div>`;
 }
 
 // ───────────── Varyant B: pivot tablo ─────────────
@@ -219,9 +250,16 @@ function render(){ const v=variant(); $('#app').innerHTML=({A:VariantA,B:Variant
 document.addEventListener('click',e=>{ const el=e.target.closest('[data-act]'); if(!el) return; const a=el.dataset.act, v=el.dataset.v;
   if(a==='gun') S.f.gun=+v; else if(a==='dim'){S.dim=v;S.sel=null;S.sort=null} else if(a==='row') S.sel=v||null;
   else if(a==='sort') S.sort=S.sort&&S.sort[0]===v?[v,-S.sort[1]]:[v,-1]; else if(a==='dismiss') S.dismiss[v]=1; else if(a==='toggleLive') S.liveOpen=!S.liveOpen;
+  else if(a==='devirAc'){ const mus=TEMS.filter(t=>SIMDI.durum[t.ad]==='Müsait'&&t.ad!==v).map(t=>t.ad);
+    S.devir={tem:v,sec:Object.fromEntries(gorevlerOf(v).map(x=>[x.id,true])),hedef:'dagit',sahip:'gecici',kisi:mus[0],done:null}; window.scrollTo(0,0); }
+  else if(a==='devirKapat') S.devir=null;
+  else if(a==='devirSec') S.devir.sec[v]=!S.devir.sec[v];
+  else if(a==='devirHepsi'){ const l=gorevlerOf(S.devir.tem), all=l.every(x=>S.devir.sec[x.id]); l.forEach(x=>S.devir.sec[x.id]=!all); }
+  else if(a==='devirUygula'){ const d=S.devir, mus=TEMS.filter(t=>SIMDI.durum[t.ad]==='Müsait'&&t.ad!==d.tem).map(t=>t.ad); let i=0; d.done={};
+    gorevlerOf(d.tem).filter(x=>d.sec[x.id]).forEach(x=>{ d.done[x.id]=d.hedef==='dagit'?mus[i++%mus.length]:d.hedef==='kisi'?d.kisi:'Ortak kuyruk'; }); S.devredildi[d.tem]=true; }
   else if(a==='prev'||a==='next'){const vs=['A','B','C'],i=vs.indexOf(variant());return setVariant(vs[(i+(a==='next'?1:2))%3]);}
   render(); });
-document.addEventListener('change',e=>{ const el=e.target; if(el.dataset.f){S.f[el.dataset.f]=el.value;S.sel=null} else if(el.dataset.assign!=null&&el.value!=='Ata…') S.assigned[el.dataset.assign]=el.value; render(); });
+document.addEventListener('change',e=>{ const el=e.target; if(el.dataset.f){S.f[el.dataset.f]=el.value;S.sel=null} else if(el.dataset.devir){S.devir[el.dataset.devir]=el.value} else if(el.dataset.assign!=null&&el.value!=='Ata…') S.assigned[el.dataset.assign]=el.value; render(); });
 document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea,select,[contenteditable]')) return;
   if(e.key==='ArrowLeft'){const vs=['A','B','C'];setVariant(vs[(vs.indexOf(variant())+2)%3])} if(e.key==='ArrowRight'){const vs=['A','B','C'];setVariant(vs[(vs.indexOf(variant())+1)%3])} });
 render();
