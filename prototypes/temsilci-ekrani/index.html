@@ -44,7 +44,13 @@
   .A .pane{overflow:auto;border-right:1px solid #e5e7eb}.A .list .it{padding:10px 12px;border-bottom:1px solid #f3f4f6;cursor:pointer;background:#fff}
   .A .list .it.sel{background:#eff6ff;border-left:3px solid #2563eb}.A .tabs{display:flex;background:#fff;border-bottom:1px solid #e5e7eb}
   .A .tabs button{border:0;border-radius:0;flex:1;padding:10px 4px;background:#fff}.A .tabs button.on{border-bottom:3px solid #2563eb;font-weight:600}
-  .A .mid{padding:16px;overflow:auto}.A .right{padding:12px;background:#fff;overflow:auto;border-right:0}
+  .A .mid{display:flex;flex-direction:column;min-height:0;background:#efeae2}
+  .A .mid-head{background:#fff;padding:12px 16px;border-bottom:1px solid #e5e7eb}
+  .A .msgs{flex:1;overflow:auto;padding:16px 32px}
+  .bub{max-width:60%;padding:6px 10px;border-radius:8px;margin:4px 0;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+  .bub.out{background:#d9fdd3;margin-left:auto}.sys{text-align:center;margin:10px 0}.sys span{background:#fff;padding:4px 10px;border-radius:8px;font-size:12px;display:inline-block}
+  .sys.callrow span{background:#dbeafe}.sys.formrow span{background:#fef3c7;text-align:left}
+  .composer{background:#f0f2f5;padding:8px 12px 60px;display:flex;gap:8px;align-items:center}.composer input{flex:1;padding:9px}.A .right{padding:12px;background:#fff;overflow:auto;border-right:0}
   .A .right h4{margin:14px 0 6px}
   .callbar{background:#16a34a;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
   .callbar.ringing{background:#ca8a04}
@@ -196,7 +202,17 @@ function outcomeBtns(b,cls=''){
     <button class="${cls} danger" data-act="kapat" data-id="${b.id}">İlgilenmiyor…</button>`;
 }
 
-// ───────────── Varyant A: üç panel ─────────────
+// yazışma akışı (A ve C ortak): WhatsApp balon, arama/form/sistem araya giren satır
+function threadRows(b){ return b.temas.map(x=>{
+    if(x.t==='whatsapp') return `<div class="bub ${x.yon==='giden'?'out':''}">${esc(x.text)}<div class="small muted" style="text-align:right">${ago(x.at)}</div></div>`;
+    if(x.t==='arama') return `<div class="sys callrow"><span>📞 ${x.yon==='gelen'?'Gelen':'Giden'} arama · ${x.cevap?x.sure:'cevapsız'} · ${ago(x.at)}<br>${esc(x.text)} ${kayitHtml(x.kayit)}</span></div>`;
+    if(x.t==='form') return `<div class="sys formrow"><span>📝 Form · ${ago(x.at)}<br>${esc(x.text)}</span></div>`;
+    if(x.t==='not') return `<div class="sys"><span style="background:#fef9c3">🗒️ Not · ${ago(x.at)}<br>${esc(x.text)}</span></div>`;
+    return `<div class="sys"><span>${icon(x.t)} ${esc(x.text)}</span></div>`; }).join(''); }
+function composer(b){ return `<div class="composer">${b.wa24?`<input id="f-msg" placeholder="WhatsApp mesajı yaz… (Enter ile gönder)"><button class="ok" data-act="send" data-id="${b.id}">Gönder</button>`
+  :`<span class="small muted grow">24 saat penceresi kapalı — yalnızca şablon gönderilebilir</span><select><option>Size ulaşmaya çalıştık</option><option>Randevu hatırlatma</option></select><button class="ok" data-act="wa" data-id="${b.id}">Şablon gönder</button>`}</div>`; }
+
+// ───────────── Varyant A: üç panel (+ ortada yazışma) ─────────────
 function VariantA(){
   const list = S.tab==='benim'?mine():S.tab==='ortak'?ortak():gorevler(); const b=B(S.sel)||list[0];
   return topbar() + `<div class="A">
@@ -209,15 +225,14 @@ function VariantA(){
        <div class="row small"><span class="chip ${stCls(x.asama)}">${x.asama}</span><span class="muted grow">${x.hedef?esc(x.hedef.tip):''}</span></div>
        <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.temas.at(-1).text)}</div></div>`).join('')||'<p class="muted" style="padding:12px">Boş</p>'}
    </div>
-   <div class="mid">${callBar()}${b?`<div class="card">
-      <div class="row"><h2 style="margin:0" class="grow">${esc(b.kisi)}</h2>${timer(b.hedef)}</div>
-      <div class="small">${tel(b)} · Hasta: <b>${esc(b.hasta)}</b> · Tercih: ${b.sube} · Sahip: ${b.sahip==='ben'?'siz':'ortak kuyruk'}</div>
-      <div class="small muted">Kaynak: ${esc(b.kaynak)}</div>
-      <div style="margin:10px 0">${bswitch(b)}</div>${stepper(b)}
-      ${b.takip?`<div class="small" style="margin-top:6px">⏰ Takip: <b>${b.takip}</b></div>`:''}
-      ${b.randevu?`<div class="small" style="margin-top:6px">📅 Randevu: <b>${b.randevu.sube} · ${b.randevu.dr} · ${b.randevu.zaman}</b></div>`:''}
+   <div class="mid">${b?`<div class="mid-head">${callBar()}
+      <div class="row"><h2 style="margin:0" class="grow">${esc(b.kisi)} <span class="small muted" style="font-weight:normal">${tel(b)}</span></h2>${timer(b.hedef)}</div>
+      <div class="small">Hasta: <b>${esc(b.hasta)}</b> · Tercih: ${b.sube} · Sahip: ${b.sahip==='ben'?'siz':'ortak kuyruk'} · <span class="muted">Kaynak: ${esc(b.kaynak)}</span></div>
+      ${bswitch(b)}<div class="row wrap" style="margin-top:8px">${stepper(b)}
+      ${b.takip?`<span class="small">⏰ Takip: <b>${b.takip}</b></span>`:''}
+      ${b.randevu?`<span class="small">📅 <b>${b.randevu.sube} · ${b.randevu.dr} · ${b.randevu.zaman}</b></span>`:''}</div>
       ${formHtml(b)}</div>
-      <h3>Temaslar</h3>${tlHtml(b)}`:'<p class="muted">Soldan bir Başvuru seçin.</p>'}</div>
+      <div class="msgs" id="msgs">${threadRows(b)}</div>${composer(b)}`:`${callBar()}<p class="muted" style="padding:16px">Soldan bir Başvuru seçin.</p>`}</div>
    <div class="pane right">${b?`
       <h4 style="margin-top:0">İletişim</h4><div class="row wrap"><button class="pri" data-act="dial" data-id="${b.id}">📞 Ara</button>
       <button data-act="wa" data-id="${b.id}">💬 ${b.wa24?'WhatsApp yaz':'Şablon gönder'}</button></div>
@@ -262,11 +277,7 @@ function VariantB(){
 function VariantC(){
   const list = urgent([...mine(),...ortak(),...S.b.filter(x=>!open(x)||(!x.hedef&&x.sahip==='ben'))].filter((x,i,a)=>a.indexOf(x)===i));
   const b = B(S.sel)||list[0]; const onCall = S.call && S.call.bid===b?.id;
-  const rows = b ? b.temas.map(x=>{
-    if(x.t==='whatsapp') return `<div class="bub ${x.yon==='giden'?'out':''}">${esc(x.text)}<div class="small muted" style="text-align:right">${ago(x.at)}</div></div>`;
-    if(x.t==='arama') return `<div class="sys callrow"><span>📞 ${x.yon==='gelen'?'Gelen':'Giden'} arama · ${x.cevap?x.sure:'cevapsız'} · ${ago(x.at)}<br>${esc(x.text)} ${kayitHtml(x.kayit)}</span></div>`;
-    if(x.t==='form') return `<div class="sys formrow"><span>📝 Form · ${ago(x.at)}<br>${esc(x.text)}</span></div>`;
-    return `<div class="sys"><span>${icon(x.t)} ${esc(x.text)}</span></div>`; }).join('') : '';
+  const rows = b ? threadRows(b) : '';
   return topbar() + `<div class="C"><div class="convs">
      <div class="row small" style="padding:8px 12px;background:#f9fafb"><span class="grow">Benim ${mine().length} · Ortak ${ortak().length}</span><span class="muted">acil olan üstte</span></div>
      ${list.map(x=>`<div class="cv ${x.id===b?.id?'sel':''}" data-act="sel" data-id="${x.id}"><div class="av">${x.kisi.split(' ').map(p=>p[0]).join('')}</div>
@@ -368,7 +379,8 @@ setInterval(tick,1000);
 document.addEventListener('click',e=>{ const el=e.target.closest('[data-act]'); if(!el||el.tagName==='SELECT') return;
   if(el.tagName==='A') e.preventDefault(); act(el.dataset.act,el); });
 document.addEventListener('change',e=>{ const el=e.target.closest('select[data-act]'); if(el) act(el.dataset.act,el); });
-document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea,select,[contenteditable]')) return;
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='f-msg'){ const s=document.querySelector('[data-act=send]'); if(s) act('send',s); return; }
+  if(e.target.closest('input,textarea,select,[contenteditable]')) return;
   if(e.key==='ArrowLeft') act('prev',{dataset:{}}); if(e.key==='ArrowRight') act('next',{dataset:{}}); });
 render();
 </script>
