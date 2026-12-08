@@ -1,0 +1,19 @@
+# Agent skill installs (restored from skills-lock.json)
+.agents/
+.claude/skills/
+.grok/
+.hermes/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets & local data
+.env
+.env.*
+*.sqlite3
+media/
+recordings/
+.claude/settings.local.json
