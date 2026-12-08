@@ -1,0 +1,376 @@
+<!doctype html>
+<!--
+  PROTOTİP — ATILACAK KOD. main'e girmez.
+  Soru (wayfinder bileti "Temsilci ekranı prototipi"): Temsilci gün boyu hangi ekranda çalışır,
+  nasıl görünmeli ve davranmalı?
+  Plan: Temsilci ana ekranının 3 yapısal olarak farklı varyantı, ?variant=A|B|C ile değişir.
+    A: Üç panel (gelen kutusu | Aday kartı | eylemler)
+    B: Odak modu (tek "sıradaki iş", sonuç kaydet → sonraki)
+    C: Sohbet öncelikli (WhatsApp Web benzeri, tüm Temaslar tek akışta)
+  Tüm veri UYDURMA ve bellekte; numaralar sahte. Santral/WhatsApp bağlantısı yok, eylemler taklit.
+  Çalıştır: dosyaya çift tıkla ya da `python -m http.server -d prototypes/temsilci-ekrani 8000`.
+-->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>PROTOTİP · Temsilci ekranı</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font:14px/1.4 system-ui,Segoe UI,sans-serif;color:#1f2937;background:#f3f4f6;height:100vh;overflow:hidden}
+  button{font:inherit;cursor:pointer;border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:5px 10px}
+  button.pri{background:#2563eb;border-color:#2563eb;color:#fff} button.ok{background:#16a34a;border-color:#16a34a;color:#fff}
+  button.danger{background:#fff;border-color:#dc2626;color:#dc2626} button.big{padding:12px 18px;font-size:16px}
+  input,select,textarea{font:inherit;border:1px solid #d1d5db;border-radius:6px;padding:5px 8px}
+  .muted{color:#6b7280}.small{font-size:12px}.row{display:flex;gap:8px;align-items:center}.grow{flex:1}.wrap{flex-wrap:wrap}
+  .chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#e5e7eb}
+  .st-Yeni{background:#dbeafe}.st-Ulaşıldı{background:#fef3c7}.st-Randevu{background:#dcfce7}.st-Geldi{background:#bbf7d0}.st-Kapalı{background:#e5e7eb}
+  .timer{font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;padding:1px 6px;border-radius:4px;background:#ecfdf5;color:#047857}
+  .timer.warn{background:#fef3c7;color:#92400e}.timer.late{background:#fee2e2;color:#b91c1c}
+  .topbar{height:48px;background:#111827;color:#fff;display:flex;align-items:center;gap:12px;padding:0 14px}
+  .topbar input{width:260px;border:0} .topbar select{border:0}
+  .phone{background:#374151;border-radius:6px;padding:4px 10px;font-size:12px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:12px}
+  .tl{list-style:none;margin:0;padding:0}.tl li{border-left:2px solid #e5e7eb;padding:4px 0 10px 12px;position:relative}
+  .tl li:before{content:"";position:absolute;left:-6px;top:8px;width:10px;height:10px;border-radius:50%;background:#9ca3af}
+  .tl li.arama:before{background:#2563eb}.tl li.whatsapp:before{background:#16a34a}.tl li.form:before{background:#f59e0b}.tl li.sistem:before{background:#9ca3af}
+  .stepper{display:flex;gap:0}.stepper button{border-radius:0;border-right:0}.stepper button:first-child{border-radius:6px 0 0 6px}
+  .stepper button:last-child{border-radius:0 6px 6px 0;border-right:1px solid #d1d5db}.stepper button.on{background:#1f2937;color:#fff}
+  .ring{animation:ring 1s infinite} @keyframes ring{50%{box-shadow:0 0 0 6px rgba(22,163,74,.35)}}
+  /* prototip çubuğu — tasarımın parçası DEĞİL */
+  #proto{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#f0abfc;color:#3b0764;border:2px dashed #7e22ce;
+    border-radius:999px;padding:6px 10px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:999;font-size:13px}
+  #proto button{background:#fae8ff;border-color:#7e22ce;color:#3b0764;padding:3px 9px;border-radius:999px}
+  /* A */
+  .A{display:grid;grid-template-columns:320px 1fr 300px;height:calc(100vh - 48px)}
+  .A .pane{overflow:auto;border-right:1px solid #e5e7eb}.A .list .it{padding:10px 12px;border-bottom:1px solid #f3f4f6;cursor:pointer;background:#fff}
+  .A .list .it.sel{background:#eff6ff;border-left:3px solid #2563eb}.A .tabs{display:flex;background:#fff;border-bottom:1px solid #e5e7eb}
+  .A .tabs button{border:0;border-radius:0;flex:1;padding:10px 4px;background:#fff}.A .tabs button.on{border-bottom:3px solid #2563eb;font-weight:600}
+  .A .mid{padding:16px;overflow:auto}.A .right{padding:12px;background:#fff;overflow:auto;border-right:0}
+  .A .right h4{margin:14px 0 6px}
+  .callbar{background:#16a34a;color:#fff;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+  .callbar.ringing{background:#ca8a04}
+  /* B */
+  .B{height:calc(100vh - 48px);display:grid;grid-template-columns:1fr 280px}
+  .B .main{overflow:auto;padding:24px 40px}.B .stats{display:flex;gap:12px;margin-bottom:18px}
+  .B .stat{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:10px 16px;min-width:130px}.B .stat b{font-size:22px;display:block}
+  .B .focus{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;max-width:820px}
+  .B .why{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280}
+  .B .outcomes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}
+  .B .side{background:#fff;border-left:1px solid #e5e7eb;overflow:auto;padding:12px}.B .q{padding:8px 0;border-bottom:1px solid #f3f4f6}
+  .takeover{position:fixed;inset:0;background:rgba(17,24,39,.7);display:flex;align-items:center;justify-content:center;z-index:50}
+  .takeover .card{width:760px;max-height:88vh;overflow:auto;padding:24px}
+  /* C */
+  .C{height:calc(100vh - 48px);display:grid;grid-template-columns:340px 1fr 280px}
+  .C .convs{background:#fff;border-right:1px solid #e5e7eb;overflow:auto}.C .cv{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid #f3f4f6;cursor:pointer}
+  .C .cv.sel{background:#f0fdf4}.C .av{width:40px;height:40px;border-radius:50%;background:#d1d5db;display:flex;align-items:center;justify-content:center;font-weight:600}
+  .C .badge{background:#16a34a;color:#fff;border-radius:999px;font-size:11px;padding:0 6px}
+  .C .thread{display:flex;flex-direction:column;background:#efeae2;min-height:0}
+  .C .th-head{background:#fff;padding:10px 14px;border-bottom:1px solid #e5e7eb}.C .th-head.oncall{background:#16a34a;color:#fff}
+  .C .msgs{flex:1;overflow:auto;padding:16px 40px 90px}
+  .C .bub{max-width:60%;padding:6px 10px;border-radius:8px;margin:4px 0;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+  .C .bub.out{background:#d9fdd3;margin-left:auto}.C .sys{text-align:center;margin:10px 0}.C .sys span{background:#fff;padding:4px 10px;border-radius:8px;font-size:12px;display:inline-block}
+  .C .sys.callrow span{background:#dbeafe}.C .sys.formrow span{background:#fef3c7;text-align:left}
+  .C .composer{background:#f0f2f5;padding:8px 12px;display:flex;gap:8px;align-items:center}.C .composer input{flex:1;padding:9px}
+  .C .quick{display:flex;gap:6px;padding:6px 12px;background:#f0f2f5;border-top:1px solid #e5e7eb}
+  .C .info{background:#fff;border-left:1px solid #e5e7eb;overflow:auto;padding:12px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="proto"></div>
+<script>
+// ───────────── uydurma veri (bellekte) ─────────────
+const T0 = Date.now(), MIN = 60000;
+const at = m => T0 + m*MIN;                        // m dakika sonrası/öncesi
+const STAGES = ['Yeni','Ulaşıldı','Randevu verildi','Geldi'];
+const SUBELER = ['Kadıköy','Şişli','Bakırköy'];
+const DOKTORLAR = {Kadıköy:['Dr. A. Yılmaz','Dr. S. Koç'],Şişli:['Dr. M. Er'],Bakırköy:['Dr. N. Aksu','Dr. T. Gül']};
+let nextId = 100;
+const S = {
+  me:'Elif (Temsilci)', durum:'Müsait', tab:'benim', sel:1, call:null, revealed:{}, form:null, msg:'', infoOpen:true, callerToggle:0,
+  b:[
+    {id:1,kisi:'Ayşe Kaya',son:'47',hasta:'Ayşe Kaya',kanal:'form',kaynak:'Meta Lead Ads · "Diz ağrısı" kampanyası',asama:'Yeni',sahip:'ben',sube:'Kadıköy',deneme:0,
+     hedef:{tip:'İlk dönüş (form)',due:at(2)},wa24:false,
+     temas:[{t:'form',at:at(-3),text:'Form: "Dizimde 3 aydır ağrı var" · Uygun saat: öğleden sonra'}]},
+    {id:2,kisi:'Mehmet Demir',son:'12',hasta:'Mehmet Demir',kanal:'arama',kaynak:'Google Ads · "ortopedi doktoru"',asama:'Yeni',sahip:'ben',sube:'Şişli',deneme:0,
+     hedef:{tip:'Kaçan arama geri dönüşü',due:at(-4)},wa24:false,
+     temas:[{t:'arama',yon:'gelen',cevap:false,at:at(-19),text:'Kaçan arama (kuyrukta 48 sn bekledi)'}]},
+    {id:3,kisi:'Zeynep Arslan',son:'08',hasta:'Zeynep Arslan',kanal:'whatsapp',kaynak:'WhatsApp reklamı (CTWA) · "Bel fıtığı"',asama:'Ulaşıldı',sahip:'ben',sube:'Bakırköy',deneme:1,unread:2,
+     hedef:{tip:'Yeni WhatsApp mesajı',due:at(4)},takip:'Bugün 16:00',wa24:true,
+     temas:[{t:'whatsapp',yon:'gelen',at:at(-1500),text:'Merhaba, bel fıtığı için bilgi alabilir miyim?'},
+            {t:'arama',yon:'giden',cevap:true,sure:'4:12',at:at(-1440),text:'Bilgi verildi, MR sonucunu gönderecek',kayit:{benim:true,gun:1}},
+            {t:'not',at:at(-1438),text:'MR sonucu gelince Dr. N. Aksu için randevu konuşulacak.'},
+            {t:'whatsapp',yon:'gelen',at:at(-2),text:'MR sonucum çıktı, nereye göndereyim?'},
+            {t:'whatsapp',yon:'gelen',at:at(-1),text:'Cumartesi uygun olur mu?'}]},
+    {id:4,kisi:'Hatice Yıldız',son:'63',hasta:'Emir Yıldız (oğlu)',kanal:'whatsapp',kaynak:'Meta Lead Ads · "Çocuk ortopedisi"',asama:'Ulaşıldı',sahip:'ben',sube:'Kadıköy',deneme:1,
+     hedef:{tip:'Takip tarihi geldi',due:at(-30)},takip:'Bugün 11:00',wa24:false,
+     temas:[{t:'form',at:at(-4400),text:'Form: oğlu için yürüme bozukluğu'},
+            {t:'arama',yon:'giden',cevap:true,sure:'6:40',at:at(-4300),text:'Eşiyle konuşup dönecek',kayit:{benim:false,gun:3}},
+            {t:'sistem',at:at(-4299),text:'Aşama: Yeni → Ulaşıldı · takip: Bugün 11:00'}]},
+    {id:5,kisi:'Hatice Yıldız',son:'63',hasta:'Hatice Yıldız',kanal:'arama',kaynak:'Google Ads · "menisküs"',asama:'Randevu verildi',sahip:'ben',sube:'Şişli',deneme:0,
+     hedef:null,randevu:{sube:'Şişli',dr:'Dr. M. Er',zaman:'Perşembe 10:30'},wa24:false,
+     temas:[{t:'arama',yon:'gelen',cevap:true,sure:'3:05',at:at(-20000),text:'Kendisi için menisküs randevusu',kayit:{benim:true,gun:14}},
+            {t:'sistem',at:at(-19990),text:'Randevu: Şişli · Dr. M. Er · Perşembe 10:30'}]},
+    {id:6,kisi:'Ali Çelik',son:'91',hasta:'Ali Çelik',kanal:'form',kaynak:'Web formu · utm_campaign=omuz',asama:'Yeni',sahip:'ben',sube:'Bakırköy',deneme:2,
+     hedef:{tip:'3. deneme zamanı',due:at(55)},wa24:false,
+     temas:[{t:'form',at:at(-2900),text:'Form: omuz ağrısı'},
+            {t:'arama',yon:'giden',cevap:false,at:at(-2880),text:'Cevap yok (deneme 1/3)'},
+            {t:'whatsapp',yon:'giden',at:at(-2879),text:'[Şablon] Size ulaşmaya çalıştık…'},
+            {t:'arama',yon:'giden',cevap:false,at:at(-300),text:'Cevap yok (deneme 2/3)'}]},
+    {id:7,kisi:'Fatma Şahin',son:'25',hasta:'Fatma Şahin',kanal:'whatsapp',kaynak:'WhatsApp reklamı (CTWA) · "Diz ağrısı"',asama:'Yeni',sahip:'ortak',sube:'Kadıköy',deneme:0,unread:1,
+     hedef:{tip:'İlk dönüş (WhatsApp)',due:at(1)},wa24:true,
+     temas:[{t:'whatsapp',yon:'gelen',at:at(-4),text:'Fiyat bilgisi alabilir miyim?'}]},
+    {id:8,kisi:'Mustafa Öztürk',son:'30',hasta:'Mustafa Öztürk',kanal:'form',kaynak:'Meta Lead Ads · "Kalça protezi"',asama:'Yeni',sahip:'ortak',sube:'Şişli',deneme:0,
+     hedef:{tip:'İlk dönüş (form)',due:at(-2)},wa24:false,
+     temas:[{t:'form',at:at(-7),text:'Form: kalça protezi, 2. görüş'}]},
+    {id:9,kisi:'Elif Aydın',son:'54',hasta:'Elif Aydın',kanal:'arama',kaynak:'Doğrudan arama (kaynak sorulacak)',asama:'Randevu verildi',sahip:'ben',sube:'Bakırköy',deneme:0,
+     hedef:null,randevu:{sube:'Bakırköy',dr:'Dr. T. Gül',zaman:'Yarın 14:00'},wa24:false,
+     temas:[{t:'arama',yon:'gelen',cevap:true,sure:'2:30',at:at(-90),text:'Randevu verildi',kayit:{benim:true,gun:0}}]},
+  ]
+};
+// ───────────── yardımcılar ─────────────
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const B = id => S.b.find(x=>x.id===id);
+const sameKisi = b => S.b.filter(x=>x.kisi===b.kisi && x.son===b.son);
+const icon = t => ({form:'📝',arama:'📞',whatsapp:'💬',not:'🗒️',sistem:'⚙️'}[t]||'•');
+const stCls = a => 'st-'+(a.startsWith('Randevu')?'Randevu':a.startsWith('Kapalı')?'Kapalı':a);
+const ago = ms => {const m=Math.round((Date.now()-ms)/MIN); return m<1?'şimdi':m<60?m+' dk önce':m<1440?Math.round(m/60)+' sa önce':Math.round(m/1440)+' gün önce'};
+const tel = b => S.revealed[b.id] ? `0500 000 00 ${b.son} <span class="small muted">(kayda yazıldı)</span>` :
+  `05•• *** ** ${b.son} <button class="small" data-act="reveal" data-id="${b.id}">Göster</button>`;
+const timer = h => h ? `<span class="timer" data-due="${h.due}"></span>` : '';
+const urgent = list => [...list].sort((a,b)=>(a.hedef?a.hedef.due:9e15)-(b.hedef?b.hedef.due:9e15));
+const open = b => !b.asama.startsWith('Kapalı') && b.asama!=='Geldi';
+const mine = () => urgent(S.b.filter(b=>b.sahip==='ben' && open(b)));
+const ortak = () => urgent(S.b.filter(b=>b.sahip==='ortak' && open(b)));
+const gorevler = () => urgent(S.b.filter(b=>b.sahip==='ben' && b.hedef && /Takip|deneme/.test(b.hedef.tip)));
+function canPlay(k){ return k && k.benim && k.gun<=7; }
+function kayitHtml(k){ if(!k) return ''; return canPlay(k) ? `<button class="small" data-act="play">▶ Kaydı dinle</button>`
+  : `<span class="small muted" title="Temsilci yalnızca kendi görüşmesini 7 gün içinde dinler">🔒 kayıt</span>`; }
+function tlHtml(b){
+  return `<ul class="tl">${[...b.temas].reverse().map(x=>`<li class="${x.t}"><div class="row"><b>${icon(x.t)} ${
+    x.t==='arama'?(x.yon==='gelen'?'Gelen arama':'Giden arama')+(x.cevap?' · '+x.sure:' · cevapsız'):
+    x.t==='whatsapp'?(x.yon==='gelen'?'WhatsApp (gelen)':'WhatsApp (giden)'):x.t==='form'?'Form':x.t==='not'?'Not':'Sistem'}</b>
+    <span class="small muted">${ago(x.at)}</span> ${kayitHtml(x.kayit)}</div><div>${esc(x.text)}</div></li>`).join('')}</ul>`;
+}
+function bswitch(b){ const all=sameKisi(b); if(all.length<2) return '';
+  return `<div class="row small">Bu Kişinin Başvuruları: ${all.map(x=>`<button class="small ${x.id===b.id?'pri':''}" data-act="sel" data-id="${x.id}">${esc(x.hasta)} · ${x.asama}</button>`).join('')}</div>`; }
+function stepper(b){ return `<div class="stepper">${STAGES.map(s=>`<button class="${b.asama===s?'on':''}" data-act="stage" data-id="${b.id}" data-v="${s}">${s}</button>`).join('')}</div>`; }
+// satır içi formlar (tarayıcı diyaloğu yok)
+function formHtml(b){
+  const f=S.form; if(!f||f.id!==b.id) return '';
+  if(f.k==='takip') return `<div class="card" style="margin-top:8px;background:#fffbeb">"Ulaşıldı"da kalan Başvuru için takip tarihi zorunlu:
+     <div class="row" style="margin-top:6px"><select id="f-takip"><option>Bugün 17:00</option><option>Yarın 10:00</option><option>Yarın 15:00</option><option>3 gün sonra</option></select>
+     <button class="pri" data-act="takipOk" data-id="${b.id}">Kaydet</button><button data-act="cancel">Vazgeç</button></div></div>`;
+  if(f.k==='randevu'){ const sb=f.sube||b.sube; return `<div class="card" style="margin-top:8px;background:#f0fdf4"><b>Randevu ver</b> <span class="small muted">(hasta: ${esc(b.hasta)})</span>
+     <div class="row wrap" style="margin-top:6px"><select id="f-sube" data-act="subeChg" data-id="${b.id}">${SUBELER.map(s=>`<option ${s===sb?'selected':''}>${s}</option>`).join('')}</select>
+     <select id="f-dr">${DOKTORLAR[sb].map(d=>`<option>${d}</option>`).join('')}</select>
+     <select id="f-zaman"><option>Yarın 10:30</option><option>Yarın 15:00</option><option>Cumartesi 11:00</option></select>
+     <button class="ok" data-act="randevuOk" data-id="${b.id}">Randevuyu kaydet</button><button data-act="cancel">Vazgeç</button></div>
+     <div class="small muted">Aynı doktor+saat doluysa engellenir.</div></div>`; }
+  if(f.k==='kapat') return `<div class="card" style="margin-top:8px;background:#fef2f2"><b>Başvuruyu kapat</b><div class="row" style="margin-top:6px">
+     <button class="danger" data-act="closeOk" data-id="${b.id}" data-v="İlgilenmiyor">İlgilenmiyor</button>
+     <button class="danger" data-act="closeOk" data-id="${b.id}" data-v="Ulaşılamadı" ${b.deneme<3?'disabled title="3 deneme dolmadan kapatılamaz"':''}>Ulaşılamadı (${b.deneme}/3)</button>
+     <button data-act="cancel">Vazgeç</button></div></div>`;
+  if(f.k==='not') return `<div class="row" style="margin-top:8px"><input id="f-not" class="grow" placeholder="Not…"><button class="pri" data-act="notOk" data-id="${b.id}">Ekle</button></div>`;
+  return '';
+}
+function topbar(extra=''){
+  return `<div class="topbar"><b>Poliklinik CRM</b>
+   <select data-act="durum">${['Müsait','Molada','Çevrimdışı'].map(d=>`<option ${S.durum===d?'selected':''}>${d==='Müsait'?'🟢':d==='Molada'?'🟡':'⚪'} ${d}</option>`).join('')}</select>
+   <input placeholder="🔍 Ad ya da tam telefon numarası (en fazla 20 sonuç)">
+   <span class="grow"></span>${extra}
+   <span class="phone ${S.call&&S.call.phase==='ringing'?'ring':''}">☎ Verimor web telefonu (iframe) · ${S.call?(S.call.phase==='ringing'?'ÇALIYOR':S.call.phase==='active'?'görüşmede':'görüşme bitti'):'hazır'}</span>
+   <span class="small">${S.me}</span></div>`;
+}
+function callBar(){ const c=S.call; if(!c) return ''; const b=B(c.bid);
+  if(c.phase==='ringing') return `<div class="callbar ringing ring">📞 Gelen arama: <b>${esc(b.kisi)}</b> ${b.yeni?'(yeni Kişi — Başvuru size açıldı)':'· '+b.asama}
+     <span class="grow"></span><button data-act="answer">Cevapla</button></div>`;
+  if(c.phase==='active') return `<div class="callbar">🎧 Görüşmede: <b>${esc(b.kisi)}</b> <span class="timer" data-since="${c.start}"></span>
+     <span class="grow"></span><button data-act="hangup">Kapat</button></div>`;
+  return `<div class="callbar" style="background:#1f2937">Görüşme bitti · sonucu kaydedin: ${outcomeBtns(b,'small')}</div>`;
+}
+function outcomeBtns(b,cls=''){
+  return `<button class="${cls}" data-act="stage" data-id="${b.id}" data-v="Ulaşıldı">Ulaşıldı → takip</button>
+    <button class="${cls} ok" data-act="randevu" data-id="${b.id}">Randevu ver</button>
+    <button class="${cls}" data-act="noans" data-id="${b.id}">Cevap yok (${b.deneme+1}/3)</button>
+    <button class="${cls} danger" data-act="kapat" data-id="${b.id}">İlgilenmiyor…</button>`;
+}
+
+// ───────────── Varyant A: üç panel ─────────────
+function VariantA(){
+  const list = S.tab==='benim'?mine():S.tab==='ortak'?ortak():gorevler(); const b=B(S.sel)||list[0];
+  return topbar() + `<div class="A">
+   <div class="pane list"><div class="tabs">
+     <button class="${S.tab==='benim'?'on':''}" data-act="tab" data-v="benim">Benim (${mine().length})</button>
+     <button class="${S.tab==='ortak'?'on':''}" data-act="tab" data-v="ortak">Ortak kuyruk (${ortak().length})</button>
+     <button class="${S.tab==='gorev'?'on':''}" data-act="tab" data-v="gorev">Görevler (${gorevler().length})</button></div>
+     ${list.map(x=>`<div class="it ${x.id===b?.id?'sel':''}" data-act="sel" data-id="${x.id}">
+       <div class="row"><b class="grow">${icon(x.kanal)} ${esc(x.kisi)}</b>${x.unread?`<span class="chip" style="background:#16a34a;color:#fff">${x.unread}</span>`:''}${timer(x.hedef)}</div>
+       <div class="row small"><span class="chip ${stCls(x.asama)}">${x.asama}</span><span class="muted grow">${x.hedef?esc(x.hedef.tip):''}</span></div>
+       <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.temas.at(-1).text)}</div></div>`).join('')||'<p class="muted" style="padding:12px">Boş</p>'}
+   </div>
+   <div class="mid">${callBar()}${b?`<div class="card">
+      <div class="row"><h2 style="margin:0" class="grow">${esc(b.kisi)}</h2>${timer(b.hedef)}</div>
+      <div class="small">${tel(b)} · Hasta: <b>${esc(b.hasta)}</b> · Tercih: ${b.sube} · Sahip: ${b.sahip==='ben'?'siz':'ortak kuyruk'}</div>
+      <div class="small muted">Kaynak: ${esc(b.kaynak)}</div>
+      <div style="margin:10px 0">${bswitch(b)}</div>${stepper(b)}
+      ${b.takip?`<div class="small" style="margin-top:6px">⏰ Takip: <b>${b.takip}</b></div>`:''}
+      ${b.randevu?`<div class="small" style="margin-top:6px">📅 Randevu: <b>${b.randevu.sube} · ${b.randevu.dr} · ${b.randevu.zaman}</b></div>`:''}
+      ${formHtml(b)}</div>
+      <h3>Temaslar</h3>${tlHtml(b)}`:'<p class="muted">Soldan bir Başvuru seçin.</p>'}</div>
+   <div class="pane right">${b?`
+      <h4 style="margin-top:0">İletişim</h4><div class="row wrap"><button class="pri" data-act="dial" data-id="${b.id}">📞 Ara</button>
+      <button data-act="wa" data-id="${b.id}">💬 ${b.wa24?'WhatsApp yaz':'Şablon gönder'}</button></div>
+      <div class="small muted">${b.wa24?'24 saat penceresi açık':'24 saat penceresi kapalı → yalnızca şablon'}</div>
+      ${b.sahip==='ortak'?`<h4>Kuyruk</h4><button class="ok" data-act="take" data-id="${b.id}">Üstüme al</button>`:''}
+      <h4>Sonuç</h4><div class="row wrap">${outcomeBtns(b,'small')}</div>
+      <div class="small muted" style="margin-top:4px">Deneme: ${b.deneme}/3 (en az 2 gün, farklı saatler)</div>
+      <h4>Diğer</h4><div class="row wrap"><button data-act="not" data-id="${b.id}">🗒️ Not ekle</button>
+      <button data-act="newB" data-id="${b.id}">➕ Aile bireyi için Başvuru</button></div>`:''}</div></div>`;
+}
+
+// ───────────── Varyant B: odak modu ─────────────
+function VariantB(){
+  const q = urgent([...mine(),...ortak()].filter(x=>x.hedef)); const b = B(S.selB)&&q.includes(B(S.selB))?B(S.selB):q[0];
+  const late=q.filter(x=>x.hedef.due<Date.now()).length;
+  const takeover = S.call ? (()=>{const c=B(S.call.bid); return `<div class="takeover"><div class="card">
+      ${callBar()}<div class="row"><h2 class="grow" style="margin:0">${esc(c.kisi)}</h2><span class="chip ${stCls(c.asama)}">${c.asama}</span></div>
+      <div class="small">${tel(c)} · Hasta: ${esc(c.hasta)} · ${esc(c.kaynak)}</div>${bswitch(c)}
+      <div style="margin:12px 0">${stepper(c)}</div>${formHtml(c)}
+      <h3>Geçmiş</h3>${tlHtml(c)}</div></div>`;})() : '';
+  return topbar() + `<div class="B"><div class="main">
+   <div class="stats"><div class="stat"><b style="color:#b91c1c">${late}</b>Geciken</div><div class="stat"><b>${mine().filter(x=>x.hedef).length}</b>Sırada (benim)</div>
+     <div class="stat"><b>${ortak().length}</b>Ortak kuyruk</div><div class="stat"><b>${gorevler().length}</b>Bugünkü görev</div></div>
+   ${b?`<div class="focus">
+     <div class="row"><span class="why grow">Sıradaki iş · ${esc(b.hedef.tip)}${b.sahip==='ortak'?' · ortak kuyruktan':''}</span>${timer(b.hedef)}</div>
+     <h1 style="margin:6px 0">${esc(b.kisi)} <span class="chip ${stCls(b.asama)}" style="vertical-align:middle">${b.asama}</span></h1>
+     <div>${tel(b)} · Hasta: <b>${esc(b.hasta)}</b> · Tercih: ${b.sube}</div><div class="small muted">${esc(b.kaynak)} · deneme ${b.deneme}/3</div>
+     <div class="card" style="margin:14px 0;background:#f9fafb">${b.temas.slice(-3).map(x=>`<div>${icon(x.t)} <span class="small muted">${ago(x.at)}</span> ${esc(x.text)} ${kayitHtml(x.kayit)}</div>`).join('')}
+       <details><summary class="small">Tüm geçmiş (${b.temas.length})</summary>${tlHtml(b)}</details></div>
+     <div class="row"><button class="pri big" data-act="dial" data-id="${b.id}">📞 Ara</button>
+       <button class="big" data-act="wa" data-id="${b.id}">💬 ${b.wa24?'WhatsApp yaz':'Şablon gönder'}</button>
+       <span class="grow"></span><button data-act="skip" data-id="${b.id}">Atla →</button></div>
+     <div class="outcomes">${outcomeBtns(b,'big')}</div>${formHtml(b)}</div>`
+   :'<div class="focus"><h2>🎉 Sırada iş yok</h2><p class="muted">Yeni Temas gelince burada belirir.</p></div>'}
+   </div><div class="side"><b>Sonra gelecekler</b>${q.filter(x=>x!==b).map(x=>`<div class="q row"><span class="grow">${icon(x.kanal)} ${esc(x.kisi)}<br><span class="small muted">${esc(x.hedef.tip)}</span></span>${timer(x.hedef)}</div>`).join('')}
+     <p class="small muted">Liste salt okunur: sıra sistemce belirlenir (gecikene ve hedefe göre).</p>
+     <b>Randevulu (bekleyen)</b>${S.b.filter(x=>x.asama==='Randevu verildi'&&x.sahip==='ben').map(x=>`<div class="q small">📅 ${esc(x.kisi)} · ${x.randevu?x.randevu.zaman:''}</div>`).join('')}
+   </div></div>${takeover}`;
+}
+
+// ───────────── Varyant C: sohbet öncelikli ─────────────
+function VariantC(){
+  const list = urgent([...mine(),...ortak(),...S.b.filter(x=>!open(x)||(!x.hedef&&x.sahip==='ben'))].filter((x,i,a)=>a.indexOf(x)===i));
+  const b = B(S.sel)||list[0]; const onCall = S.call && S.call.bid===b?.id;
+  const rows = b ? b.temas.map(x=>{
+    if(x.t==='whatsapp') return `<div class="bub ${x.yon==='giden'?'out':''}">${esc(x.text)}<div class="small muted" style="text-align:right">${ago(x.at)}</div></div>`;
+    if(x.t==='arama') return `<div class="sys callrow"><span>📞 ${x.yon==='gelen'?'Gelen':'Giden'} arama · ${x.cevap?x.sure:'cevapsız'} · ${ago(x.at)}<br>${esc(x.text)} ${kayitHtml(x.kayit)}</span></div>`;
+    if(x.t==='form') return `<div class="sys formrow"><span>📝 Form · ${ago(x.at)}<br>${esc(x.text)}</span></div>`;
+    return `<div class="sys"><span>${icon(x.t)} ${esc(x.text)}</span></div>`; }).join('') : '';
+  return topbar() + `<div class="C"><div class="convs">
+     <div class="row small" style="padding:8px 12px;background:#f9fafb"><span class="grow">Benim ${mine().length} · Ortak ${ortak().length}</span><span class="muted">acil olan üstte</span></div>
+     ${list.map(x=>`<div class="cv ${x.id===b?.id?'sel':''}" data-act="sel" data-id="${x.id}"><div class="av">${x.kisi.split(' ').map(p=>p[0]).join('')}</div>
+       <div class="grow" style="min-width:0"><div class="row"><b class="grow">${esc(x.kisi)}</b>${timer(x.hedef)}</div>
+       <div class="row small"><span class="muted grow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${icon(x.temas.at(-1).t)} ${esc(x.temas.at(-1).text)}</span>
+       ${x.unread?`<span class="badge">${x.unread}</span>`:''}</div>
+       <div class="small"><span class="chip ${stCls(x.asama)}">${x.asama}</span> ${x.sahip==='ortak'?'<span class="chip">ortak</span>':''}</div></div></div>`).join('')}
+   </div>
+   <div class="thread">${b?`<div class="th-head ${onCall?'oncall':''}"><div class="row">
+       <b class="grow">${esc(b.kisi)} <span class="small">${onCall?'':'· '+b.asama}</span></b>
+       ${onCall?(S.call.phase==='ringing'?`📞 ÇALIYOR <button data-act="answer">Cevapla</button>`:S.call.phase==='active'?`🎧 <span class="timer" data-since="${S.call.start}"></span> <button data-act="hangup">Kapat</button>`:'Görüşme bitti → aşağıdan sonucu kaydedin')
+        :`<button class="pri" data-act="dial" data-id="${b.id}">📞 Ara</button>`}
+       <button data-act="info">ⓘ</button></div>${S.call&&!onCall?`<div class="small" style="color:#ca8a04">📞 ${esc(B(S.call.bid).kisi)} arıyor — <a href="#" data-act="sel" data-id="${S.call.bid}">aç</a></div>`:''}</div>
+     <div class="msgs" id="msgs">${rows}</div>
+     <div class="quick">${outcomeBtns(b,'small')}<button class="small" data-act="not" data-id="${b.id}">🗒️ Not</button></div>
+     <div style="padding:0 12px;background:#f0f2f5">${formHtml(b)}</div>
+     <div class="composer">${b.wa24?`<input id="f-msg" placeholder="WhatsApp mesajı yaz…"><button class="ok" data-act="send" data-id="${b.id}">Gönder</button>`
+       :`<span class="small muted grow">24 saat penceresi kapalı — yalnızca şablon gönderilebilir</span><select><option>Size ulaşmaya çalıştık</option><option>Randevu hatırlatma</option></select><button class="ok" data-act="wa" data-id="${b.id}">Şablon gönder</button>`}</div>`:''}
+   </div>
+   ${S.infoOpen&&b?`<div class="info"><h3 style="margin-top:0">Başvuru</h3>${timer(b.hedef)} <span class="small">${b.hedef?esc(b.hedef.tip):''}</span>
+     <p class="small">${tel(b)}</p><p class="small">Hasta: <b>${esc(b.hasta)}</b><br>Tercih: ${b.sube}<br>Kaynak: ${esc(b.kaynak)}<br>Deneme: ${b.deneme}/3
+     ${b.takip?`<br>⏰ Takip: ${b.takip}`:''}${b.randevu?`<br>📅 ${b.randevu.sube} · ${b.randevu.dr} · ${b.randevu.zaman}`:''}</p>
+     ${bswitch(b)}<div style="margin-top:8px">${STAGES.map(s=>`<div><label><input type="radio" name="st" ${b.asama===s?'checked':''} data-act="stage" data-id="${b.id}" data-v="${s}"> ${s}</label></div>`).join('')}</div>
+     ${b.sahip==='ortak'?`<p><button class="ok" data-act="take" data-id="${b.id}">Üstüme al</button></p>`:''}
+     <p><button class="small" data-act="newB" data-id="${b.id}">➕ Aile bireyi için Başvuru</button></p></div>`:'<div></div>'}
+   </div>`;
+}
+
+// ───────────── eylemler (taklit) ─────────────
+function log(b,t,text,extra={}){ b.temas.push({t,at:Date.now(),text,...extra}); }
+function act(a,el){
+  const id=+el.dataset.id, b=B(id), v=el.dataset.v;
+  switch(a){
+    case 'tab': S.tab=v; break;
+    case 'sel': S.sel=id; S.selB=id; S.form=null; if(b) b.unread=0; break;
+    case 'reveal': S.revealed[id]=true; break;
+    case 'stage':
+      if(v==='Ulaşıldı'){ S.form={k:'takip',id}; break; }
+      if(v==='Randevu verildi'){ S.form={k:'randevu',id}; break; }
+      log(b,'sistem',`Aşama: ${b.asama} → ${v}`); b.asama=v; b.hedef=null; break;
+    case 'takipOk': { const t=$('#f-takip').value; log(b,'sistem',`Aşama: ${b.asama} → Ulaşıldı · takip: ${t}`); b.asama='Ulaşıldı'; b.takip=t; b.hedef=null; S.form=null; endWrap(); break; }
+    case 'randevu': S.form={k:'randevu',id}; break;
+    case 'subeChg': S.form.sube=el.value; break;
+    case 'randevuOk': { const r={sube:$('#f-sube').value,dr:$('#f-dr').value,zaman:$('#f-zaman').value}; b.randevu=r; log(b,'sistem',`Randevu: ${r.sube} · ${r.dr} · ${r.zaman}`);
+      b.asama='Randevu verildi'; b.hedef=null; S.form=null; endWrap(); break; }
+    case 'noans': b.deneme++; log(b,'arama',`Cevap yok (deneme ${b.deneme}/3)`,{yon:'giden',cevap:false}); log(b,'whatsapp','[Şablon] Size ulaşmaya çalıştık…',{yon:'giden'});
+      if(b.deneme>=3){ b.asama='Kapalı: Ulaşılamadı'; log(b,'sistem','3 sonuçsuz deneme → Ulaşılamadı'); b.hedef=null; }
+      else b.hedef={tip:`${b.deneme+1}. deneme zamanı`,due:at(b.deneme===1?240:1440)}; endWrap(); break;
+    case 'kapat': S.form={k:'kapat',id}; break;
+    case 'closeOk': b.asama='Kapalı: '+v; log(b,'sistem','Kapatıldı: '+v); b.hedef=null; S.form=null; endWrap(); break;
+    case 'not': S.form={k:'not',id}; break;
+    case 'notOk': log(b,'not',$('#f-not').value||'(boş not)'); S.form=null; break;
+    case 'cancel': S.form=null; break;
+    case 'take': b.sahip='ben'; log(b,'sistem',`${S.me} üstüne aldı`); break;
+    case 'skip': S.selB=urgent([...mine(),...ortak()].filter(x=>x.hedef&&x.id!==id))[0]?.id; break;
+    case 'dial': S.call={bid:id,phase:'active',start:Date.now(),out:true}; S.sel=id; break;
+    case 'answer': S.call.phase='active'; S.call.start=Date.now(); break;
+    case 'hangup': { const c=S.call, cb=B(c.bid), s=Math.max(1,Math.round((Date.now()-c.start)/1000));
+      log(cb,'arama','(görüşme notu girilmedi)',{yon:c.out?'giden':'gelen',cevap:true,sure:Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),kayit:{benim:true,gun:0}});
+      c.phase='wrap'; break; }
+    case 'wa': log(b,'whatsapp',b.wa24?'(mesaj)':'[Şablon] Size ulaşmaya çalıştık…',{yon:'giden'}); b.unread=0; if(b.hedef&&/WhatsApp/.test(b.hedef.tip)) b.hedef=null; break;
+    case 'send': { const m=$('#f-msg').value; if(m){ log(b,'whatsapp',m,{yon:'giden'}); b.unread=0; if(b.hedef&&/WhatsApp|İlk/.test(b.hedef.tip)) b.hedef=null; } break; }
+    case 'newB': { const nb={...b,id:nextId++,hasta:'(yeni hasta adı)',asama:'Yeni',deneme:0,hedef:null,randevu:null,takip:null,temas:[{t:'sistem',at:Date.now(),text:'Aile bireyi için Başvuru açıldı'}]};
+      S.b.push(nb); S.sel=nb.id; break; }
+    case 'info': S.infoOpen=!S.infoOpen; break;
+    case 'play': el.textContent='⏸ çalıyor… (kısa ömürlü link, indirilemez)'; return;
+    case 'durum': S.durum=el.value.slice(3); break;
+    // prototip çubuğu
+    case 'simCall': {
+      S.callerToggle^=1; let cb;
+      if(S.callerToggle){ cb=B(3); } else { cb={id:nextId++,kisi:'Bilinmeyen Kişi',son:String(10+nextId%89),hasta:'(sorulacak)',kanal:'arama',kaynak:'Doğrudan arama (kaynak sorulacak)',asama:'Yeni',
+        sahip:'ben',sube:'Kadıköy',deneme:0,hedef:null,wa24:false,yeni:true,temas:[{t:'sistem',at:Date.now(),text:'Yeni Kişi: Başvuru çağrıyı açana atandı'}]}; S.b.push(cb); }
+      S.call={bid:cb.id,phase:'ringing',out:false}; S.sel=cb.id; S.selB=cb.id; break; }
+    case 'simWa': { const f=B(7); log(f,'whatsapp','Yarın sabah müsait misiniz?',{yon:'gelen'}); f.unread=(f.unread||0)+1; f.hedef={tip:'Yeni WhatsApp mesajı',due:at(5)}; break; }
+    case 'prev': case 'next': { const vs=['A','B','C'], i=vs.indexOf(variant()); setVariant(vs[(i+(a==='next'?1:vs.length-1))%vs.length]); return; }
+  }
+  render();
+}
+function endWrap(){ if(S.call&&S.call.phase==='wrap') S.call=null; }
+
+// ───────────── varyant seçici + render ─────────────
+const NAMES={A:'Üç panel',B:'Odak modu',C:'Sohbet öncelikli'};
+const variant=()=>{ const v=new URLSearchParams(location.search).get('variant'); return NAMES[v]?v:'A'; };
+function setVariant(v){ const u=new URL(location); u.searchParams.set('variant',v); history.replaceState(null,'',u); S.form=null; render(); }
+function render(){
+  const v=variant(); $('#app').innerHTML = ({A:VariantA,B:VariantB,C:VariantC})[v]();
+  $('#proto').innerHTML = `<b>PROTOTİP</b><button data-act="prev">‹</button><b>${v} (${NAMES[v]})</b><button data-act="next">›</button>
+    <span>|</span><button data-act="simCall">📞 Gelen arama</button><button data-act="simWa">💬 Yeni WhatsApp</button>`;
+  tick(); const m=$('#msgs'); if(m) m.scrollTop=m.scrollHeight;
+}
+function tick(){
+  const now=Date.now();
+  document.querySelectorAll('.timer[data-due]').forEach(e=>{ const s=Math.round((+e.dataset.due-now)/1000), a=Math.abs(s);
+    const f=(a>=3600?Math.floor(a/3600)+' sa ':'')+Math.floor(a%3600/60)+':'+String(a%60).padStart(2,'0');
+    e.textContent = s<0 ? '+'+f+' gecikti' : f+' kaldı'; e.className='timer '+(s<0?'late':s<120?'warn':''); });
+  document.querySelectorAll('.timer[data-since]').forEach(e=>{ const s=Math.round((now-+e.dataset.since)/1000); e.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); });
+}
+setInterval(tick,1000);
+document.addEventListener('click',e=>{ const el=e.target.closest('[data-act]'); if(!el||el.tagName==='SELECT') return;
+  if(el.tagName==='A') e.preventDefault(); act(el.dataset.act,el); });
+document.addEventListener('change',e=>{ const el=e.target.closest('select[data-act]'); if(el) act(el.dataset.act,el); });
+document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if(e.key==='ArrowLeft') act('prev',{dataset:{}}); if(e.key==='ArrowRight') act('next',{dataset:{}}); });
+render();
+</script>
+</body>
+</html>
