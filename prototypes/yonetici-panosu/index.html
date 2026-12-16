@@ -182,7 +182,7 @@ function devirPanel(){
      <h3 style="margin-top:12px">Başvuruların sahibi</h3>
      ${radio('sahip','gecici',`${d.tem} kalır; yalnızca bugünkü işler devredilir`)}
      ${radio('sahip','kalici',`Sahiplik de devredilir (${d.tem}'in ${acikBasvuru(d.tem)} açık Başvurusu; uzun izin/ayrılık için)`)}
-     ${d.done?`<p style="background:#dcfce7;padding:8px;border-radius:6px">✅ ${Object.keys(d.done).length} iş devredildi${d.sahip==='kalici'?`, ${acikBasvuru(d.tem)} Başvurunun sahibi değişti`:''}. İşi alanların gelen kutusuna "Görev" olarak düştü. Devir erişim kaydına yazıldı.</p>`
+     ${d.done?`<p style="background:#dcfce7;padding:8px;border-radius:6px">✅ ${Object.keys(d.done).length} iş devredildi${d.sahip==='kalici'?`, ${acikBasvuru(d.tem)} Başvurunun sahibi değişti`:''}. İşi alanların gelen kutusuna "Görev" olarak düştü. Devir erişim kaydına yazıldı. <button data-act="devirGeriAl">Geri al</button></p>`
        :`<p><button class="pri" data-act="devirUygula" ${list.some(x=>d.sec[x.id])?'':'disabled'}>Seçili ${list.filter(x=>d.sec[x.id]).length} işi devret</button></p>`}
      <div class="small muted">Devredilen işi kim yaparsa ölçütler (ilk dönüş, randevu) ona yazılır.</div></div></div></div>`;
 }
@@ -253,13 +253,14 @@ document.addEventListener('click',e=>{ const el=e.target.closest('[data-act]'); 
   else if(a==='devirAc'){ const mus=TEMS.filter(t=>SIMDI.durum[t.ad]==='Müsait'&&t.ad!==v).map(t=>t.ad);
     S.devir={tem:v,sec:Object.fromEntries(gorevlerOf(v).map(x=>[x.id,true])),hedef:'dagit',sahip:'gecici',kisi:mus[0],done:null}; window.scrollTo(0,0); }
   else if(a==='devirKapat') S.devir=null;
+  else if(a==='devirGeriAl'){ S.devredildi[S.devir.tem]=false; S.devir.done=null; }
   else if(a==='devirSec') S.devir.sec[v]=!S.devir.sec[v];
   else if(a==='devirHepsi'){ const l=gorevlerOf(S.devir.tem), all=l.every(x=>S.devir.sec[x.id]); l.forEach(x=>S.devir.sec[x.id]=!all); }
   else if(a==='devirUygula'){ const d=S.devir, mus=TEMS.filter(t=>SIMDI.durum[t.ad]==='Müsait'&&t.ad!==d.tem).map(t=>t.ad); let i=0; d.done={};
     gorevlerOf(d.tem).filter(x=>d.sec[x.id]).forEach(x=>{ d.done[x.id]=d.hedef==='dagit'?mus[i++%mus.length]:d.hedef==='kisi'?d.kisi:'Ortak kuyruk'; }); S.devredildi[d.tem]=true; }
   else if(a==='prev'||a==='next'){const vs=['A','B','C'],i=vs.indexOf(variant());return setVariant(vs[(i+(a==='next'?1:2))%3]);}
   render(); });
-document.addEventListener('change',e=>{ const el=e.target; if(el.dataset.f){S.f[el.dataset.f]=el.value;S.sel=null} else if(el.dataset.devir){S.devir[el.dataset.devir]=el.value} else if(el.dataset.assign!=null&&el.value!=='Ata…') S.assigned[el.dataset.assign]=el.value; render(); });
+document.addEventListener('change',e=>{ const el=e.target; if(el.dataset.f){S.f[el.dataset.f]=el.value;S.sel=null} else if(el.dataset.devir){S.devir[el.dataset.devir]=el.value; if(el.dataset.devir==='kisi') S.devir.hedef='kisi'} else if(el.dataset.assign!=null&&el.value!=='Ata…') S.assigned[el.dataset.assign]=el.value; render(); });
 document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea,select,[contenteditable]')) return;
   if(e.key==='ArrowLeft'){const vs=['A','B','C'];setVariant(vs[(vs.indexOf(variant())+2)%3])} if(e.key==='ArrowRight'){const vs=['A','B','C'];setVariant(vs[(vs.indexOf(variant())+1)%3])} });
 render();
