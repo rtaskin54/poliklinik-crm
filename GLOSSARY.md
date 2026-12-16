@@ -35,3 +35,11 @@ _Avoid_: Call center, santral (santral telefon altyapısıdır, ekip değil)
 **Temsilci**:
 **Çağrı Merkezi**'nde **Aday**larla **Temas** kuran ve **Başvuru**ları yürüten kişi; şube personeli (resepsiyon) **Temsilci** değildir.
 _Avoid_: Çalışan, agent, operatör, müşteri temsilcisi
+
+**Kalite Değerlendirmesi**:
+Bir **Temsilci**nin tek bir arama **Temas**ının, bir Süpervizör ya da Yönetici tarafından konuşma kaydı dinlenerek sabit bir formla 0-100 arasında puanlanması. Kimse kendi **Temas**ını değerlendiremez.
+_Avoid_: Puanlama kaydı, kalite kaydı, QA
+
+**Değerlendirme kuyruğu**:
+**Kalite Değerlendirmesi** bekleyen arama **Temas**larının listesi.
+_Avoid_: Puanlanacak kayıtlar
