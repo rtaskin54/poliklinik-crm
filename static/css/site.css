@@ -1,0 +1,12 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #1f2937; background: #f8fafc; }
+.ust { display: flex; align-items: center; gap: 1rem; padding: .75rem 1.25rem; background: #fff; border-bottom: 1px solid #e5e7eb; }
+.ust nav { margin-left: auto; display: flex; align-items: center; gap: .75rem; }
+.ust nav form { margin: 0; }
+.demo-etiketi { font-size: .75rem; padding: .15rem .5rem; border-radius: 999px; background: #fef3c7; color: #92400e; }
+main { padding: 1.25rem; }
+.giris { max-width: 22rem; margin: 3rem auto; background: #fff; padding: 1.5rem; border: 1px solid #e5e7eb; border-radius: .5rem; }
+.giris label { display: block; margin-bottom: .75rem; }
+.giris input { display: block; width: 100%; padding: .5rem; margin-top: .25rem; }
+.hata { color: #b91c1c; }
+button { padding: .45rem .9rem; cursor: pointer; }

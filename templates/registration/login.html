@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block baslik %}Giriş{% endblock %}
+{% block icerik %}
+<section class="giris">
+  <h1>Giriş</h1>
+  {% if form.errors %}<p class="hata">Kullanıcı adı ya da şifre hatalı.</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label>Kullanıcı adı {{ form.username }}</label>
+    <label>Şifre {{ form.password }}</label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Giriş yap</button>
+  </form>
+</section>
+{% endblock %}

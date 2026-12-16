@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+.env.*
+!.env.example
+.claude
+.agents
+.grok
+.hermes
+prototypes
+**/__pycache__
+db.sqlite3
+staticfiles
