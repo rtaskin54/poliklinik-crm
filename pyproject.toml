@@ -1,0 +1,16 @@
+[project]
+name = "poliklinik-crm"
+version = "0.1.0"
+description = "Poliklinik çağrı merkezi CRM (demo)"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.2,<5.3",
+    "psycopg[binary]>=3.2",
+    "dj-database-url>=2.3",
+    "phonenumbers>=8.13",
+    "gunicorn>=23",
+    "whitenoise>=6.8",
+]
+
+[tool.uv]
+package = false

@@ -1,0 +1,23 @@
+{% load static %}<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block baslik %}{{ MARKA_ADI }}{% endblock %} · CRM</title>
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  <script src="{% static 'js/htmx.min.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header class="ust">
+    <strong>{{ MARKA_ADI }}</strong>
+    <span class="demo-etiketi">DEMO · yalnızca sahte veri</span>
+    {% if user.is_authenticated %}
+      <nav>
+        <span>{{ user }} ({{ user.get_rol_display }})</span>
+        <form method="post" action="{% url 'cikis' %}">{% csrf_token %}<button type="submit">Çıkış</button></form>
+      </nav>
+    {% endif %}
+  </header>
+  <main>{% block icerik %}{% endblock %}</main>
+</body>
+</html>
