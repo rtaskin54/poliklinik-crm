@@ -1,0 +1,136 @@
+<section id="aday-karti" class="aday-karti"
+         hx-get="{% url 'aday_karti' b.pk %}" hx-trigger="temasUretildi from:body, aramaSonuclandi from:body"
+         hx-swap="outerHTML" hx-target="this">
+  <div class="kart-orta">
+    <header class="kart-basligi">
+      <div class="satir">
+        <h2>{{ b.kisi }}</h2>
+        <span class="telefon">
+          {% if b.kisi.telefon %}
+            <span id="telefon-{{ b.pk }}">{{ maskeli_telefon }}</span>
+            <a href="{% url 'telefon_goster' b.pk %}" hx-get="{% url 'telefon_goster' b.pk %}" hx-target="#telefon-{{ b.pk }}" hx-swap="innerHTML">Göster</a>
+          {% else %}numara yok{% endif %}
+        </span>
+      </div>
+      <dl class="kunye">
+        <div><dt>Hasta</dt><dd>{{ b.hasta_adi|default:"Kişinin kendisi" }}</dd></div>
+        <div><dt>Tercih Şube</dt><dd>{{ b.tercih_sube|default:"—" }}</dd></div>
+        <div><dt>Sorumlu</dt><dd>{{ b.sorumlu|default:"ortak kuyruk" }}</dd></div>
+        <div><dt>Kaynak</dt><dd>{{ b.kaynak|default:"organik" }} · {{ b.get_kanal_display }}</dd></div>
+        <div><dt>Takip</dt><dd>{{ b.takip_tarihi|date:"d.m.Y H:i"|default:"—" }}</dd></div>
+        <div><dt>Randevu</dt><dd>{% if randevu %}{{ randevu.zaman|date:"d.m H:i" }} · {{ randevu.sube }}{% else %}—{% endif %}</dd></div>
+      </dl>
+      {% if kisinin_basvurulari|length > 1 %}
+        <nav class="basvurular" aria-label="Kişinin Başvuruları">
+          {% for kb in kisinin_basvurulari %}
+            {% if kb.pk == b.pk %}<strong>{{ kb.hasta_adi|default:"Kişinin kendisi" }} · {{ kb.get_asama_display }}</strong>
+            {% elif kb.pk in gorulebilir_idler %}<a href="{% url 'gelen_kutusu' %}?basvuru={{ kb.pk }}">{{ kb.hasta_adi|default:"Kişinin kendisi" }} · {{ kb.get_asama_display }}</a>
+            {% else %}<span title="Sorumlusu {{ kb.sorumlu }}">{{ kb.hasta_adi|default:"Kişinin kendisi" }} · {{ kb.get_asama_display }} · {{ kb.sorumlu }}</span>{% endif %}
+          {% endfor %}
+        </nav>
+      {% endif %}
+      <ol class="asama-cubugu">
+        {% for kod, ad in asama_cubugu %}<li{% if kod == b.asama %} aria-current="step"{% endif %}>{{ ad }}</li>{% endfor %}
+        {% if not b.acik_mi and b.asama != "geldi" %}<li class="kapali" aria-current="step">{{ b.get_asama_display }}</li>{% endif %}
+      </ol>
+    </header>
+
+    {% if hata %}<p class="hata" role="alert">{{ hata }}</p>{% endif %}
+
+    <ol class="yazisma" aria-label="Temas geçmişi">
+      {% for o in cizelge %}
+        {% if o.olay %}
+          <li class="olay {{ o.olay.tur }}"><span class="zaman">{{ o.zaman|date:"d.m H:i" }}{% if o.olay.kullanici %} · {{ o.olay.kullanici }}{% endif %}</span>
+            {% if o.olay.tur == "not" %}📝 {% endif %}{{ o.olay.metin|linebreaksbr }}</li>
+        {% elif o.temas.kanal == "whatsapp" %}
+          <li class="balon {{ o.temas.yon }}">{{ o.temas.icerik|linebreaksbr }}<span class="zaman">{{ o.zaman|date:"d.m H:i" }}{% if o.temas.yon == "giden" and o.temas.temsilci %} · {{ o.temas.temsilci }}{% endif %}</span></li>
+        {% elif o.temas.kanal == "arama" %}
+          <li class="olay arama {{ o.temas.arama_sonucu|default:'suruyor' }}"><span class="zaman">{{ o.zaman|date:"d.m H:i" }}{% if o.temas.temsilci %} · {{ o.temas.temsilci }}{% endif %}</span>
+            📞 {{ o.temas.get_yon_display }} arama · {{ o.temas.get_arama_sonucu_display|default:"sürüyor" }}
+            {% if o.temas.notu %}<span class="arama-notu">{{ o.temas.notu|linebreaksbr }}</span>{% endif %}</li>
+        {% else %}
+          <li class="olay form"><span class="zaman">{{ o.zaman|date:"d.m H:i" }} · {{ o.temas.get_kanal_display }}{% if o.temas.kaynak %} · {{ o.temas.kaynak }}{% endif %}</span>
+            {{ o.temas.icerik|linebreaksbr }}</li>
+        {% endif %}
+      {% empty %}
+        <li class="bos">Henüz Temas yok.</li>
+      {% endfor %}
+    </ol>
+
+    {% if eylem_yapabilir %}
+      <form class="yazma-kutusu" method="post" action="{% url 'kart_eylemi' b.pk 'mesaj' %}" hx-post="{% url 'kart_eylemi' b.pk 'mesaj' %}">
+        {% csrf_token %}
+        <textarea name="metin" rows="2" placeholder="WhatsApp mesajı yazın (Enter: gönder, Shift+Enter: yeni satır)" data-enter-gonderir required></textarea>
+        <button type="submit">Gönder</button>
+      </form>
+      <p class="ipucu">Demo: giden mesaj WhatsApp'a gitmez, yalnızca kaydedilir.</p>
+    {% endif %}
+  </div>
+
+  <aside class="kart-eylemleri" aria-label="Eylemler">
+    {% if not b.acik_mi %}
+      <p class="ipucu">Başvuru kapalı ({{ b.get_asama_display }}).</p>
+    {% elif not b.sorumlu %}
+      <form method="post" action="{% url 'kart_eylemi' b.pk 'ustume-al' %}" hx-post="{% url 'kart_eylemi' b.pk 'ustume-al' %}">
+        {% csrf_token %}<button type="submit" class="birincil">Üstüme al</button>
+      </form>
+      <p class="ipucu">Ortak kuyruktaki iş: eylemler üstünüze alınca açılır.</p>
+    {% elif eylem_yapabilir %}
+      <form method="post" action="{% url 'kart_eylemi' b.pk 'ara' %}" hx-post="{% url 'kart_eylemi' b.pk 'ara' %}">
+        {% csrf_token %}<button type="submit" class="birincil"{% if aktif_arama %} disabled title="Süren bir arama var"{% endif %}>📞 Ara</button>
+      </form>
+      <p class="deneme">Başarısız deneme: <strong>{{ deneme }}/{{ deneme_siniri }}</strong><br><span class="ipucu">{{ deneme_siniri }}. Cevap yok Başvuruyu Ulaşılamadı olarak kapatır.</span></p>
+
+      <h3>Sonuç</h3>
+      {% if b.asama == "yeni" or b.asama == "ulasildi" %}
+        <details>
+          <summary>Ulaşıldı</summary>
+          <form method="post" action="{% url 'kart_eylemi' b.pk 'ulasildi' %}" hx-post="{% url 'kart_eylemi' b.pk 'ulasildi' %}">
+            {% csrf_token %}
+            <label>Takip tarihi (zorunlu) <input type="datetime-local" name="takip_tarihi" required></label>
+            <button type="submit">Kaydet</button>
+          </form>
+        </details>
+      {% endif %}
+      <button type="button" disabled title="Randevu modülü biletinde">Randevu ver</button>
+      <details>
+        <summary>İlgilenmiyor</summary>
+        <form method="post" action="{% url 'kart_eylemi' b.pk 'ilgilenmiyor' %}" hx-post="{% url 'kart_eylemi' b.pk 'ilgilenmiyor' %}">
+          {% csrf_token %}
+          <label>Neden (isteğe bağlı) <input name="neden"></label>
+          <button type="submit">Başvuruyu kapat</button>
+        </form>
+      </details>
+
+      <h3>Diğer</h3>
+      <details>
+        <summary>Not ekle</summary>
+        <form method="post" action="{% url 'kart_eylemi' b.pk 'not' %}" hx-post="{% url 'kart_eylemi' b.pk 'not' %}">
+          {% csrf_token %}<textarea name="metin" rows="2" required></textarea><button type="submit">Ekle</button>
+        </form>
+      </details>
+      <details>
+        <summary>Bilgileri düzenle</summary>
+        <form method="post" action="{% url 'kart_eylemi' b.pk 'bilgiler' %}" hx-post="{% url 'kart_eylemi' b.pk 'bilgiler' %}">
+          {% csrf_token %}
+          <label>Kişi adı <input name="ad" value="{{ b.kisi.ad }}"></label>
+          <label>Hasta adı <input name="hasta_adi" value="{{ b.hasta_adi }}" placeholder="boş: Kişinin kendisi"></label>
+          <label>Tercih Şube
+            <select name="tercih_sube"><option value="">—</option>
+              {% for s in subeler %}<option value="{{ s.pk }}"{% if s.pk == b.tercih_sube_id %} selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select>
+          </label>
+          <button type="submit">Kaydet</button>
+        </form>
+      </details>
+      <details>
+        <summary>Aile bireyi için Başvuru aç</summary>
+        <form method="post" action="{% url 'kart_eylemi' b.pk 'aile-basvurusu' %}" hx-post="{% url 'kart_eylemi' b.pk 'aile-basvurusu' %}">
+          {% csrf_token %}
+          <label>Hastanın adı <input name="hasta_adi" required></label>
+          <button type="submit">Aç</button>
+        </form>
+      </details>
+    {% endif %}
+  </aside>
+</section>

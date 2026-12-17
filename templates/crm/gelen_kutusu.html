@@ -1,28 +1,21 @@
 {% extends "base.html" %}
+{% load static %}
 {% block baslik %}Gelen kutusu{% endblock %}
 {% block icerik %}
 <div class="temsilci-ekrani">
   <aside class="gelen-kutusu" aria-label="Gelen kutusu"
          hx-get="{% url 'gelen_kutusu_listesi' %}?sekme={{ sekme }}{% if secili %}&basvuru={{ secili.pk }}{% endif %}"
-         hx-trigger="every 15s, temasUretildi from:body">
+         hx-trigger="every 15s, temasUretildi from:body, kartGuncellendi from:body, aramaSonuclandi from:body">
     {% with secili_id=secili.pk|stringformat:"s" %}{% include "crm/_gelen_kutusu_listesi.html" %}{% endwith %}
   </aside>
-  <section class="aday-karti">
+  <div class="orta-sutun">
+    {% include "crm/_arama_cubugu.html" %}
     {% if secili %}
-      <h2>{{ secili.kisi }}</h2>
-      <p class="kunye">
-        {{ secili.get_asama_display }} · ilk kanal {{ secili.get_kanal_display }}
-        · {{ secili.kaynak|default:"organik" }}
-        · {% if secili.sorumlu %}sorumlu {{ secili.sorumlu }}{% else %}ortak kuyruk{% endif %}
-      </p>
-      <ol class="temaslar">
-        {% for t in secili_temaslar %}
-          <li class="{{ t.yon }}"><span class="zaman">{{ t.zaman|date:"d.m H:i" }} · {{ t.get_kanal_display }}</span>{{ t.icerik|linebreaksbr }}</li>
-        {% endfor %}
-      </ol>
+      {% include "crm/_aday_karti.html" with b=secili %}
     {% else %}
-      <p class="bos">Soldan bir iş seçin.</p>
+      <section class="aday-karti"><p class="bos">Soldan bir iş seçin.</p></section>
     {% endif %}
-  </section>
+  </div>
 </div>
+<script src="{% static 'js/aday-karti.js' %}" defer></script>
 {% endblock %}

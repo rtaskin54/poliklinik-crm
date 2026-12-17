@@ -39,10 +39,6 @@ button { padding: .45rem .9rem; cursor: pointer; }
 .aday-karti { padding: 1rem 1.25rem; }
 .aday-karti h2 { margin: 0 0 .25rem; }
 .kunye { color: #6b7280; font-size: .9rem; margin-top: 0; }
-.temaslar { list-style: none; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
-.temaslar li { max-width: 70%; padding: .5rem .75rem; border-radius: .5rem; background: #f1f5f9; }
-.temaslar li.giden { align-self: flex-end; background: #dcfce7; }
-.temaslar .zaman { display: block; font-size: .7rem; color: #6b7280; }
 
 /* Demo: Temas simülatörü (her ekranın sağ alt köşesi) */
 .simulator { position: fixed; right: 1rem; bottom: 1rem; width: 20rem; background: #fff; border: 1px solid #f59e0b; border-radius: .5rem; box-shadow: 0 4px 16px rgb(0 0 0 / .12); }
@@ -53,3 +49,54 @@ button { padding: .45rem .9rem; cursor: pointer; }
 .simulator .kanallar { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; border: 0; padding: 0; margin: 0; }
 .simulator .kanallar legend { font-size: .85rem; margin-bottom: .25rem; }
 .ipucu { font-size: .75rem; color: #6b7280; margin: 0; }
+
+/* Aday kartı: ortada yazışma, sağda eylemler; üstte arama çubuğu */
+.orta-sutun { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.aday-karti:has(.kart-orta) { display: grid; grid-template-columns: 1fr 16rem; gap: 1.25rem; }
+.kart-orta { display: flex; flex-direction: column; min-width: 0; }
+.kart-basligi .satir { align-items: baseline; }
+.telefon { font-variant-numeric: tabular-nums; color: #374151; }
+.telefon a { margin-left: .4rem; font-size: .85rem; }
+.kunye { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem 1rem; margin: .5rem 0; }
+.kunye div { display: flex; gap: .35rem; }
+.kunye dt { color: #6b7280; }
+.kunye dt::after { content: ":"; }
+.kunye dd { margin: 0; color: #1f2937; }
+.basvurular { display: flex; flex-wrap: wrap; gap: .5rem; font-size: .85rem; margin-bottom: .5rem; }
+.basvurular > * { padding: .15rem .5rem; border: 1px solid #e5e7eb; border-radius: 999px; }
+.asama-cubugu { display: flex; list-style: none; padding: 0; margin: .5rem 0; gap: 2px; font-size: .8rem; }
+.asama-cubugu li { flex: 1; text-align: center; padding: .3rem; background: #f1f5f9; color: #6b7280; }
+.asama-cubugu li[aria-current] { background: #2563eb; color: #fff; font-weight: 600; }
+.asama-cubugu li.kapali { background: #6b7280; }
+.yazisma { list-style: none; padding: .75rem; margin: 0; display: flex; flex-direction: column; gap: .4rem;
+           background: #efeae2; border-radius: .5rem; max-height: calc(100vh - 24rem); min-height: 12rem; overflow-y: auto; }
+.yazisma .zaman { display: block; font-size: .7rem; color: #6b7280; }
+.balon { max-width: 70%; padding: .4rem .65rem; border-radius: .5rem; background: #fff; box-shadow: 0 1px 1px rgb(0 0 0 / .08); }
+.balon.giden { align-self: flex-end; background: #d9fdd3; }
+.balon .zaman { text-align: right; }
+.olay { align-self: center; max-width: 85%; padding: .3rem .65rem; border-radius: .5rem; background: #fef9c3; font-size: .85rem; text-align: center; }
+.olay.asama, .olay.atama { background: #e0e7ff; }
+.olay.arama { background: #e0f2fe; }
+.olay.arama.kacti, .olay.arama.cevapsiz { background: #fee2e2; }
+.olay.form { background: #f3e8ff; }
+.arama-notu { display: block; font-style: italic; }
+.yazma-kutusu { display: flex; gap: .5rem; margin-top: .5rem; }
+.yazma-kutusu textarea { flex: 1; padding: .45rem; resize: vertical; font: inherit; }
+.kart-eylemleri { display: flex; flex-direction: column; gap: .5rem; border-left: 1px solid #e5e7eb; padding-left: 1rem; }
+.kart-eylemleri h3 { margin: .75rem 0 0; font-size: .8rem; text-transform: uppercase; color: #6b7280; }
+.kart-eylemleri form { margin: 0; display: flex; flex-direction: column; gap: .35rem; }
+.kart-eylemleri button { width: 100%; }
+.kart-eylemleri details { border: 1px solid #e5e7eb; border-radius: .375rem; padding: .35rem .5rem; }
+.kart-eylemleri summary { cursor: pointer; }
+.kart-eylemleri label { font-size: .85rem; display: flex; flex-direction: column; gap: .15rem; }
+.kart-eylemleri input, .kart-eylemleri select, .kart-eylemleri textarea { padding: .35rem; font: inherit; }
+.birincil { background: #2563eb; color: #fff; border: 1px solid #2563eb; border-radius: .375rem; }
+.deneme { font-size: .85rem; margin: 0; }
+.arama-cubugu { display: flex; flex-direction: column; gap: .4rem; padding: .75rem 1rem; border-radius: .5rem;
+                background: #ecfdf5; border: 1px solid #10b981; }
+.arama-cubugu.giden { background: #eff6ff; border-color: #3b82f6; }
+.arama-cubugu textarea { width: 100%; padding: .35rem; font: inherit; }
+.arama-cubugu .dugmeler { justify-content: flex-start; }
+.sayac { font-variant-numeric: tabular-nums; }
+#arama-cubugu:not(:has(form, .hata)) { display: none; }
+button:disabled { opacity: .5; cursor: not-allowed; }

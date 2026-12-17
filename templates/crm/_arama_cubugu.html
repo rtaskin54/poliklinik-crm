@@ -1,0 +1,25 @@
+{# Arama sürerken yoklama yok: not yazılırken çubuk yenilenmesin. #}
+<div id="arama-cubugu" hx-swap="outerHTML" hx-target="this"
+     {% if not arama %}hx-get="{% url 'arama_cubugu' %}" hx-trigger="temasUretildi from:body, aramaBasladi from:body, every 15s"{% endif %}>
+  {% if hata %}<p class="hata" role="alert">{{ hata }}</p>{% endif %}
+  {% if arama %}
+    <form class="arama-cubugu {{ arama.yon }}" method="post" action="{% url 'arama_sonucu' arama.pk %}" hx-post="{% url 'arama_sonucu' arama.pk %}">
+      {% csrf_token %}<input type="hidden" name="sonra" value="{% url 'gelen_kutusu' %}{% if arama.basvuru_id %}?basvuru={{ arama.basvuru_id }}{% endif %}">
+      <div class="satir">
+        <strong>📞 {% if arama.yon == "gelen" %}Gelen arama · çalıyor{% else %}Aranıyor{% endif %}: {{ arama.kisi }}</strong>
+        <span class="sayac" data-baslangic="{{ arama.zaman|date:'c' }}">0:00</span>
+        {% if arama.basvuru_id %}<a href="{% url 'gelen_kutusu' %}?basvuru={{ arama.basvuru_id }}">Kartı aç</a>{% endif %}
+      </div>
+      <label>Görüşme notu <textarea name="notu" rows="2" placeholder="isteğe bağlı"></textarea></label>
+      <div class="satir dugmeler">
+        {% if arama.yon == "gelen" %}
+          <button type="submit" name="sonuc" value="cevaplandi" class="birincil">Cevapladım</button>
+          <button type="submit" name="sonuc" value="kacti">Kaçtı</button>
+        {% else %}
+          <button type="submit" name="sonuc" value="cevaplandi" class="birincil">Görüşüldü</button>
+          <button type="submit" name="sonuc" value="cevapsiz">Cevap yok</button>
+        {% endif %}
+      </div>
+    </form>
+  {% endif %}
+</div>

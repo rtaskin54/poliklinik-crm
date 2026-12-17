@@ -1,15 +1,18 @@
+from django import forms
 from django.contrib import messages
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from hesaplar.models import Kullanici
 from hesaplar.yetki import rol_gerekli
 
+from . import aday_karti as ak
 from . import gelen_kutusu as gk
-from .models import Basvuru, Kanal
+from .models import Basvuru, Kanal, Sube, Temas
 from .simulator import temas_uret
 from .telefon import GecersizTelefon
 
@@ -35,20 +38,138 @@ def _liste_baglami(request):
     }
 
 
+def _gorulebilir(kullanici):
+    """Temsilci kendi Başvurularını ve ortak kuyruğu görür."""
+    return Basvuru.objects.select_related("kisi", "sorumlu", "tercih_sube").filter(
+        Q(sorumlu=kullanici) | Q(sorumlu__isnull=True)
+    )
+
+
+def _kart_baglami(request, basvuru, hata=""):
+    kullanici = request.user
+    return {
+        "b": basvuru,
+        "hata": hata,
+        "eylem_yapabilir": ak.eylem_yapabilir_mi(basvuru, kullanici),
+        "maskeli_telefon": ak.maskeli_telefon(basvuru.kisi.telefon),
+        "cizelge": ak.zaman_cizelgesi(basvuru),
+        "deneme": ak.basarisiz_deneme_sayisi(basvuru),
+        "deneme_siniri": ak.DENEME_SINIRI,
+        "asama_cubugu": [
+            (kod, ad) for kod, ad in Basvuru.Asama.choices if kod not in Basvuru.KAPALI_ASAMALAR or kod == "geldi"
+        ],
+        "kisinin_basvurulari": basvuru.kisi.basvurular.select_related("sorumlu").order_by("-acilis"),
+        "gorulebilir_idler": set(
+            _gorulebilir(kullanici).filter(kisi=basvuru.kisi).values_list("pk", flat=True)
+        ),
+        "randevu": basvuru.randevular.select_related("sube", "doktor").filter(durum="verildi").first(),
+        "subeler": Sube.objects.filter(aktif=True),
+        "aktif_arama": ak.aktif_arama(kullanici),
+    }
+
+
 @rol_gerekli(Kullanici.Rol.TEMSILCI)
 def gelen_kutusu(request):
     baglam = _liste_baglami(request)
     secili = request.GET.get("basvuru")
     if secili and secili.isdigit():
-        # Temsilci kendi Başvurularını ve ortak kuyruğu görür.
-        baglam["secili"] = get_object_or_404(
-            Basvuru.objects.select_related("kisi", "sorumlu").filter(
-                Q(sorumlu=request.user) | Q(sorumlu__isnull=True)
-            ),
-            pk=secili,
-        )
-        baglam["secili_temaslar"] = baglam["secili"].temaslar.order_by("zaman")
+        baglam["secili"] = get_object_or_404(_gorulebilir(request.user), pk=secili)
+        baglam.update(_kart_baglami(request, baglam["secili"]))
+    baglam["arama"] = ak.aktif_arama(request.user)
     return render(request, "crm/gelen_kutusu.html", baglam)
+
+
+@rol_gerekli(Kullanici.Rol.TEMSILCI)
+def aday_karti(request, pk):
+    basvuru = get_object_or_404(_gorulebilir(request.user), pk=pk)
+    return render(request, "crm/_aday_karti.html", _kart_baglami(request, basvuru))
+
+
+@rol_gerekli(Kullanici.Rol.TEMSILCI)
+def telefon_goster(request, pk):
+    basvuru = get_object_or_404(_gorulebilir(request.user), pk=pk)
+    return HttpResponse(basvuru.kisi.telefon or "numara yok", content_type="text/plain; charset=utf-8")
+
+
+def _takip_tarihi(request):
+    try:
+        return forms.DateTimeField().clean(request.POST.get("takip_tarihi") or None)
+    except forms.ValidationError:
+        return None
+
+
+def _sube(request):
+    pk = request.POST.get("tercih_sube", "")
+    return Sube.objects.filter(pk=pk).first() if pk.isdigit() else None
+
+
+KART_EYLEMLERI = {
+    "ustume-al": lambda r, b: ak.ustume_al(b, r.user),
+    "mesaj": lambda r, b: ak.mesaj_gonder(b, r.user, r.POST.get("metin", "")),
+    "not": lambda r, b: ak.not_ekle(b, r.user, r.POST.get("metin", "")),
+    "ara": lambda r, b: ak.arama_baslat(b, r.user),
+    "ulasildi": lambda r, b: ak.ulasildi(b, r.user, _takip_tarihi(r)),
+    "ilgilenmiyor": lambda r, b: ak.ilgilenmiyor(b, r.user, r.POST.get("neden", "")),
+    "bilgiler": lambda r, b: ak.bilgileri_guncelle(
+        b, r.user, r.POST.get("ad", ""), r.POST.get("hasta_adi", ""), _sube(r)
+    ),
+    "aile-basvurusu": lambda r, b: ak.aile_basvurusu_ac(b, r.user, r.POST.get("hasta_adi", "")),
+}
+
+
+def _kart_adresi(basvuru):
+    return f"{reverse('gelen_kutusu')}?basvuru={basvuru.pk}"
+
+
+@require_POST
+@rol_gerekli(Kullanici.Rol.TEMSILCI)
+def kart_eylemi(request, pk, eylem):
+    if eylem not in KART_EYLEMLERI:
+        return HttpResponse(status=404)
+    basvuru = get_object_or_404(_gorulebilir(request.user), pk=pk)
+    hata = ""
+    try:
+        sonuc = KART_EYLEMLERI[eylem](request, basvuru)
+    except ak.GecersizIslem as e:
+        hata, sonuc = str(e), None
+    yeni_basvuru = sonuc if isinstance(sonuc, Basvuru) else None
+
+    if not request.headers.get("HX-Request"):
+        if hata:
+            messages.error(request, hata)
+        return redirect(_kart_adresi(yeni_basvuru or basvuru))
+    if yeni_basvuru:
+        return HttpResponse(headers={"HX-Redirect": _kart_adresi(yeni_basvuru)})
+    basvuru.refresh_from_db()
+    yanit = render(request, "crm/_aday_karti.html", _kart_baglami(request, basvuru, hata))
+    if not hata:
+        yanit["HX-Trigger"] = "aramaBasladi" if eylem == "ara" else "kartGuncellendi"
+    return yanit
+
+
+@rol_gerekli(Kullanici.Rol.TEMSILCI)
+def arama_cubugu(request):
+    return render(request, "crm/_arama_cubugu.html", {"arama": ak.aktif_arama(request.user)})
+
+
+@require_POST
+@rol_gerekli(Kullanici.Rol.TEMSILCI)
+def arama_sonucu(request, pk):
+    temas = get_object_or_404(Temas.objects.select_related("basvuru"), pk=pk, temsilci=request.user)
+    hata = ""
+    try:
+        ak.arama_sonuclandir(temas, request.user, request.POST.get("sonuc", ""), request.POST.get("notu", ""))
+    except ak.GecersizIslem as e:
+        hata = str(e)
+    if not request.headers.get("HX-Request"):
+        if hata:
+            messages.error(request, hata)
+        return _geri_don(request)
+    arama = ak.aktif_arama(request.user)
+    yanit = render(request, "crm/_arama_cubugu.html", {"arama": arama, "hata": hata})
+    if not hata:
+        yanit["HX-Trigger"] = "aramaSonuclandi"
+    return yanit
 
 
 @rol_gerekli(Kullanici.Rol.TEMSILCI)

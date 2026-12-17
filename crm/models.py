@@ -131,6 +131,12 @@ class Temas(models.Model):
         GELEN = "gelen", "Gelen"
         GIDEN = "giden", "Giden"
 
+    class AramaSonucu(models.TextChoices):
+        # Boş: arama henüz sonuçlanmadı (çalıyor / aranıyor).
+        CEVAPLANDI = "cevaplandi", "Görüşüldü"
+        KACTI = "kacti", "Kaçan arama"  # gelen arama açılmadı
+        CEVAPSIZ = "cevapsiz", "Cevap yok"  # giden arama açılmadı: başarısız deneme
+
     kisi = models.ForeignKey(Kisi, on_delete=models.CASCADE, related_name="temaslar")
     basvuru = models.ForeignKey(
         Basvuru, on_delete=models.SET_NULL, null=True, blank=True, related_name="temaslar"
@@ -148,6 +154,8 @@ class Temas(models.Model):
         related_name="temaslar",
         help_text="Temasa katılan Temsilci (ör. aramayı açan).",
     )
+    arama_sonucu = models.CharField(max_length=12, choices=AramaSonucu, blank=True)
+    notu = models.TextField("Temsilci notu", blank=True)
     # Gerçek entegrasyonda kanalın kendi kimliği (mesaj / çağrı / form id); tekrar gelen olayı yutmak için.
     dis_kimlik = models.CharField(max_length=200, blank=True)
 
@@ -165,6 +173,31 @@ class Temas(models.Model):
 
     def __str__(self):
         return f"{self.get_kanal_display()} · {self.kisi} · {self.zaman:%d.%m.%Y %H:%M}"
+
+
+class Olay(models.Model):
+    """Başvurunun zaman çizelgesine giren, Temas olmayan kayıt: Temsilci notu ya da sistem olayı."""
+
+    class Tur(models.TextChoices):
+        NOT = "not", "Not"
+        ASAMA = "asama", "Aşama değişikliği"
+        ATAMA = "atama", "Atama"
+
+    basvuru = models.ForeignKey(Basvuru, on_delete=models.CASCADE, related_name="olaylar")
+    tur = models.CharField(max_length=8, choices=Tur)
+    metin = models.TextField()
+    kullanici = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    zaman = models.DateTimeField()
+
+    class Meta:
+        ordering = ["zaman"]
+        verbose_name = "Olay"
+        verbose_name_plural = "Olaylar"
+
+    def __str__(self):
+        return f"{self.get_tur_display()} · {self.metin[:40]}"
 
 
 class Randevu(models.Model):
