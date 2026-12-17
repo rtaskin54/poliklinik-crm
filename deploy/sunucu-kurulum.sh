@@ -8,7 +8,7 @@
 set -euo pipefail
 
 ALAN_ADI="${1:?alan adı gerekli}"
-YAYIN_ANAHTARI="${2:?GitHub Actions'ın yayın anahtarının açık (public) hâli gerekli}"
+YAYIN_ANAHTARI="${2:?GitHub Actions yayin anahtarinin acik (public) hali gerekli}"
 DEPO=https://github.com/rtaskin54/poliklinik-crm.git
 DIZIN=/srv/crm
 KULLANICI=yayin
