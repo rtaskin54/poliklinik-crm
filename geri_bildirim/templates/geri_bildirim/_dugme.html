@@ -1,0 +1,13 @@
+<details class="geri-bildirim">
+  <summary>Geri bildirim</summary>
+  {# hx-vals: HTMX ile adres değişmiş olabilir; o anki adresi gönder. JS yoksa gizli alan yeter. #}
+  <form method="post" action="{% url 'geri_bildirim_gonder' %}" hx-post="{% url 'geri_bildirim_gonder' %}"
+        hx-target="#geri-bildirim-sonuc" hx-vals='js:{ekran: location.pathname + location.search}'
+        hx-on::after-swap="if (this.querySelector('.basari')) this.reset()">
+    {% csrf_token %}<input type="hidden" name="ekran" value="{{ request.get_full_path }}">
+    <p class="ipucu">Bu ekranla ilgili görüşünüzü, eksik ya da hatalı gördüğünüz şeyi yazın. Hangi ekranda ve hangi hesapla yazdığınız kaydedilir. Lütfen gerçek hasta bilgisi yazmayın.</p>
+    <label>Geri bildirim <textarea name="metin" rows="4" required maxlength="4000"></textarea></label>
+    <button type="submit">Gönder</button>
+    <div id="geri-bildirim-sonuc" aria-live="polite"></div>
+  </form>
+</details>

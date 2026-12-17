@@ -114,3 +114,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .satir-eylemleri { display: flex; gap: .25rem; margin: 0; }
 .randevu-geldi td { color: #166534; }
 .randevu-gelmedi td, .randevu-iptal td { color: #9ca3af; }
+
+/* Geri bildirim düğmesi: simülatörün karşı köşesinde */
+.geri-bildirim { position: fixed; left: 1rem; bottom: 1rem; width: 20rem; background: #fff; border: 1px solid #3b82f6; border-radius: .5rem; box-shadow: 0 4px 16px rgb(0 0 0 / .12); }
+.geri-bildirim:not([open]) { width: auto; }
+.geri-bildirim summary { padding: .5rem .75rem; cursor: pointer; background: #dbeafe; color: #1e40af; font-weight: 600; border-radius: .5rem; }
+.geri-bildirim form { padding: .75rem; display: flex; flex-direction: column; gap: .5rem; }
+.geri-bildirim label { font-size: .85rem; }
+.geri-bildirim textarea { display: block; width: 100%; padding: .35rem; margin-top: .15rem; font: inherit; }
+.geri-bildirim-metni { white-space: normal; max-width: 40rem; }

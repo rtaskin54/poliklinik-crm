@@ -16,6 +16,7 @@
       <nav>
         {% if user.temsilci_mi %}<a href="{% url 'gelen_kutusu' %}">Gelen kutusu</a>{% else %}<a href="{% url 'pano' %}">Pano</a>{% endif %}
         <a href="{% url 'randevular' %}">Randevular</a>
+        {% if user.yonetici_mi %}<a href="{% url 'geri_bildirimler' %}">Geri bildirimler</a>{% endif %}
         {% if user.yonetici_mi and user.is_staff %}<a href="{% url 'admin:crm_sube_changelist' %}">Şubeler</a><a href="{% url 'admin:crm_doktor_changelist' %}">Doktorlar</a>{% endif %}
         {% if user.temsilci_mi %}
           <form method="post" action="{% url 'durum_degistir' %}" class="durum">
@@ -33,6 +34,6 @@
   </header>
   {% if messages %}<ul class="mesajlar">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   <main>{% block icerik %}{% endblock %}</main>
-  {% if user.is_authenticated %}{% include "crm/_simulator.html" %}{% endif %}
+  {% if user.is_authenticated %}{% include "crm/_simulator.html" %}{% include "geri_bildirim/_dugme.html" %}{% endif %}
 </body>
 </html>

@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "hesaplar",
     "crm",
+    "geri_bildirim",
 ]
 
 MIDDLEWARE = [

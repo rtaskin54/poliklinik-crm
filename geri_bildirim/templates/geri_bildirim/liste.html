@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block baslik %}Geri bildirimler{% endblock %}
+{% block icerik %}
+<section class="randevular">
+  <header class="randevular-basligi">
+    <h1>Geri bildirimler · {{ geri_bildirimler|length }}</h1>
+    <a href="{% url 'geri_bildirimler_csv' %}">CSV olarak indir</a>
+  </header>
+  <p class="ipucu">Demo verisi sıfırlansa da geri bildirimler silinmez.</p>
+  <table class="tablo">
+    <thead><tr><th>Zaman</th><th>Yazan</th><th>Ekran</th><th>Geri bildirim</th></tr></thead>
+    <tbody>
+      {% for g in geri_bildirimler %}
+        <tr>
+          <td>{{ g.olusturma|date:"d.m.Y H:i" }}</td>
+          <td>{{ g.yazan_adi }}</td>
+          <td title="{{ g.ekran }}">{{ g.ekran_adi|default:g.ekran }}</td>
+          <td class="geri-bildirim-metni">{{ g.metin|linebreaksbr }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="ipucu">Henüz geri bildirim yok.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
