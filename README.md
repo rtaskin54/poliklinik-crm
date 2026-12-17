@@ -8,6 +8,7 @@ Django 5.2 + PostgreSQL + HTMX. Yalnızca sahte veriyle çalışan demo.
 cp .env.example .env        # değerleri doldurun
 docker compose up --build
 docker compose exec web python manage.py demo_hesaplari   # 1 Yönetici + 3 Temsilci, şifre DEMO_SIFRESI
+docker compose exec web python manage.py demo_verisi      # TÜM veriyi silip 30 günlük sahte geçmiş kurar
 docker compose exec web python manage.py test
 ```
 
@@ -29,6 +30,18 @@ DJANGO_DEBUG=1 uv run python manage.py test
 Her gelen Temas `crm.temas_girisi.temas_al()` üzerinden geçer: Kişiyi telefonla bulur ya da oluşturur, Başvuru kurallarını uygular ve sorumlu Temsilciyi atar. Gerçek WhatsApp, santral ve form entegrasyonları kendi olaylarını `GelenTemas`'a çeviren ince bağdaştırıcılar olarak buraya takılır.
 
 Demoda kanalların yerini **Temas simülatörü** tutar (`crm/simulator.py`): her ekranın sağ alt köşesindeki "Demo: Temas üret" formu kanal seçtirir, boş alanları uydurma veriyle doldurur ve Teması aynı `temas_al()` girişinden geçirir.
+
+## Demo verisi
+
+`demo_verisi` komutu Kişileri, Başvuruları, Temasları, Randevuları, Şubeleri, doktorları ve **tüm Kullanıcıları** siler; demo hesaplarını (şifre `DEMO_SIFRESI` ya da `--sifre`), 3 Şubeyi, doktorları ve son 30 günün sahte geçmişini kurar: farklı kanal ve kampanyalardan Temaslar, aşama geçişleri, verilen / gelen / gelmeyen Randevular ve son dakikalarda yanıt bekleyen birkaç iş. Geri bildirimlere dokunmaz. Telefonlar `0500 000 xx xx` aralığındandır; adlar uydurmadır.
+
+Sunucuda, toplantıdan hemen önce (geçmiş "şimdi"ye göre üretilir):
+
+```sh
+cd /srv/crm && docker compose exec web python manage.py demo_verisi --noinput
+```
+
+`--tohum N` aynı veriyi yeniden üretir, `--gun N` geçmişin uzunluğunu değiştirir.
 
 ## Demo sunucusu ve yayın
 

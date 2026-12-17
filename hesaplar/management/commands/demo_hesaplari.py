@@ -2,15 +2,7 @@ import os
 
 from django.core.management.base import BaseCommand, CommandError
 
-from hesaplar.models import Kullanici
-
-# Ad ve soyadlar uydurmadır.
-DEMO_HESAPLARI = [
-    ("yonetici", "Deniz", "Yönetici", Kullanici.Rol.YONETICI),
-    ("temsilci1", "Elif", "Kaya", Kullanici.Rol.TEMSILCI),
-    ("temsilci2", "Murat", "Aydın", Kullanici.Rol.TEMSILCI),
-    ("temsilci3", "Zeynep", "Çelik", Kullanici.Rol.TEMSILCI),
-]
+from hesaplar.demo import demo_hesaplarini_kur
 
 
 class Command(BaseCommand):
@@ -27,22 +19,7 @@ class Command(BaseCommand):
         if not sifre:
             raise CommandError("Şifre yok: --sifre verin ya da DEMO_SIFRESI tanımlayın.")
 
-        for kullanici_adi, ad, soyad, rol in DEMO_HESAPLARI:
-            kullanici, olustu = Kullanici.objects.update_or_create(
-                username=kullanici_adi,
-                defaults={
-                    "first_name": ad,
-                    "last_name": soyad,
-                    "rol": rol,
-                    "is_active": True,
-                    # Yönetici, demoda Şube ve doktor listesini yönetim ekranından düzenleyebilsin.
-                    "is_staff": rol == Kullanici.Rol.YONETICI,
-                    "is_superuser": rol == Kullanici.Rol.YONETICI,
-                    "durum": Kullanici.Durum.MUSAIT
-                    if rol == Kullanici.Rol.TEMSILCI
-                    else Kullanici.Durum.CEVRIMDISI,
-                },
+        for kullanici, olustu in demo_hesaplarini_kur(sifre):
+            self.stdout.write(
+                f"{'Oluşturuldu' if olustu else 'Güncellendi'}: {kullanici.username} ({kullanici.get_rol_display()})"
             )
-            kullanici.set_password(sifre)
-            kullanici.save()
-            self.stdout.write(f"{'Oluşturuldu' if olustu else 'Güncellendi'}: {kullanici_adi} ({kullanici.get_rol_display()})")
