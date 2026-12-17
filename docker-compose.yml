@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_DB: crm
       POSTGRES_USER: crm
@@ -15,6 +16,7 @@ services:
 
   web:
     build: .
+    restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: postgres://crm:${POSTGRES_PASSWORD}@db:5432/crm
@@ -23,6 +25,34 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Göç (migrate) bitip gunicorn yanıt verince sağlıklı sayılır.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/giris/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Yalnızca sunucuda: .env'de COMPOSE_PROFILES=sunucu olunca başlar.
+  caddy:
+    image: caddy:2
+    profiles: [sunucu]
+    restart: unless-stopped
+    environment:
+      DEMO_ALAN_ADI: ${DEMO_ALAN_ADI:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

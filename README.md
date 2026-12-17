@@ -27,3 +27,11 @@ DJANGO_DEBUG=1 uv run python manage.py test
 ## Kanal girişleri
 
 Her gelen Temas `crm.temas_girisi.temas_al()` üzerinden geçer: Kişiyi telefonla bulur ya da oluşturur, Başvuru kurallarını uygular ve sorumlu Temsilciyi atar. Gerçek WhatsApp, santral ve form entegrasyonları kendi olaylarını `GelenTemas`'a çeviren ince bağdaştırıcılar olarak buraya takılır.
+
+## Demo sunucusu ve yayın
+
+Demo, Türkiye'deki tek bir VPS'te aynı Compose yığınıyla, önünde Caddy (otomatik SSL) ile çalışır.
+
+- **Kurulum (bir kez):** `deploy/sunucu-kurulum.sh` temiz bir Ubuntu 24.04'ü hazırlar: Docker, güvenlik duvarı, yalnızca anahtarla SSH, `yayin` kullanıcısı, `/srv/crm` altında depo ve sırları sunucuda üretilen `.env`.
+- **Yayın:** `main`'e her push'ta GitHub Actions testleri Compose içinde çalıştırır, geçerse sunucuya SSH ile bağlanır. Bu anahtar sunucuda yalnızca `deploy/yayinla.sh`'i çalıştırabilir.
+- **GitHub'da yalnızca:** `SUNUCU_ADRESI` ve `SSH_ANAHTARI` (Secrets), `SUNUCU_HOST_ANAHTARI` (Variables; sunucunun açık host anahtarı, sır değil). Canlı ortamın sırları yalnızca sunucudaki `.env`'dedir.

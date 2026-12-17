@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Sunucuda çalışan Compose yığınının aynısını kurar ve testleri onun içinde çalıştırır.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Geçici .env (yalnızca CI; gerçek sır yok)
+        run: |
+          cat > .env <<'EOF'
+          DJANGO_SECRET_KEY=yalnizca-ci
+          DJANGO_DEBUG=0
+          DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+          DJANGO_SECURE_COOKIES=0
+          POSTGRES_PASSWORD=yalnizca-ci
+          DEMO_SIFRESI=yalnizca-ci
+          EOF
+
+      - name: Compose yığınını kur
+        run: docker compose up -d --build --wait
+
+      - name: Testler
+        run: docker compose exec -T web python manage.py test
+
+      - name: Demo hesapları
+        run: docker compose exec -T web python manage.py demo_hesaplari
+
+      - name: Hata olursa loglar
+        if: failure()
+        run: docker compose logs
+
+  yayin:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: yayin
+      cancel-in-progress: false
+    steps:
+      - name: Sunucuya yayınla
+        env:
+          SUNUCU_ADRESI: ${{ secrets.SUNUCU_ADRESI }}
+          SSH_ANAHTARI: ${{ secrets.SSH_ANAHTARI }}
+          SUNUCU_HOST_ANAHTARI: ${{ vars.SUNUCU_HOST_ANAHTARI }}
+        run: |
+          if [ -z "$SUNUCU_ADRESI" ] || [ -z "$SSH_ANAHTARI" ] || [ -z "$SUNUCU_HOST_ANAHTARI" ]; then
+            echo "::notice::Sunucu bilgileri tanımlı değil; yayın atlandı."
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_ANAHTARI" > ~/.ssh/yayin
+          chmod 600 ~/.ssh/yayin
+          printf '%s\n' "$SUNUCU_HOST_ANAHTARI" > ~/.ssh/known_hosts
+          # Sunucudaki anahtar yalnızca deploy/yayinla.sh'i çalıştırır; komut göndermeye gerek yok.
+          ssh -T -i ~/.ssh/yayin -o IdentitiesOnly=yes "yayin@$SUNUCU_ADRESI"

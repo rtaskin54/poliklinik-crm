@@ -1,0 +1,5 @@
+# Alan adı sunucudaki .env'den (DEMO_ALAN_ADI) gelir; Caddy SSL sertifikasını kendisi alır ve yeniler.
+{$DEMO_ALAN_ADI} {
+	encode zstd gzip
+	reverse_proxy web:8000
+}
