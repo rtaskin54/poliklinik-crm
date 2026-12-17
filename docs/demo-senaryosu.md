@@ -6,7 +6,7 @@ Bu belge jeneriktir: müşteri adı, giriş bilgisi ve müşteriye sorulacak sor
 
 ## Sunum düzeni
 
-- Tek sunucu (geliştirici), ekran paylaşımıyla.
+- Tek sunucu (geliştirici), **çevrimiçi** toplantıda (Google Meet / Zoom) ekran paylaşımıyla; müşteri kendi yerinden izler.
 - İki pencere açık:
   - **Normal pencere:** bir Temsilci hesabı, Gelen kutusu açık.
   - **Gizli pencere:** Yönetici hesabı, Pano (`/pano/`) açık.
@@ -129,6 +129,8 @@ cd /srv/crm && docker compose exec web python manage.py demo_verisi --noinput
 - [ ] Provada çıkan pürüzler düzeltildi ya da bilet olarak açıldı.
 - [ ] Müşteriye gönderilecek giriş bilgileri (adres, 1 Yönetici + 3 Temsilci kullanıcı adı, ortak şifre) ve "nasıl denenir" sayfası hazır; özel kanaldan gönderilecek.
 - [ ] Depo dışındaki soru listesi elde.
+- [ ] Çevrimiçi toplantı bağlantısı (Google Meet / Zoom) oluşturuldu ve müşteriye gönderildi.
+- [ ] Ekran paylaşımı denendi: paylaşılan şey tek bir pencere değil **tüm ekran** (iki pencere arasında geçiş görünsün), yazılar karşı tarafta okunuyor (gerekirse tarayıcı yakınlaştırması), bildirimler kapalı.
 
 ### Toplantı sabahı
 
@@ -136,6 +138,7 @@ cd /srv/crm && docker compose exec web python manage.py demo_verisi --noinput
 - [ ] Yönetici hesabıyla **Yönetim → Kullanıcılar** (`/yonetim/hesaplar/kullanici/`): sunucunun kullanmayacağı iki Temsilcinin Durumu **Çevrimdışı** yapıldı. Yoksa simülatörün ürettiği yeni işler sırayla dağıtılır ve 3a'daki Aday başka Temsilciye düşer; sunucu onunla çalışamaz. (Yan etkisi iyi: panoda "çevrimdışı ve N açık işi var" uyarısı çıkar, devir oradan gösterilir.)
 - [ ] İki pencere açıldı ve girildi: normal pencerede Temsilci, gizli pencerede Yönetici.
 - [ ] Pano açılıyor; simülatör paneli ve geri bildirim düğmesi görünüyor.
+- [ ] Toplantıya birkaç dakika erken girildi; ses, görüntü ve ekran paylaşımı çalışıyor. Diğer sekme ve uygulamalar kapalı (paylaşılan ekranda giriş bilgisi ya da `.env` görünmesin).
 
 ### Deneme süresince (1–2 hafta)
 
