@@ -1,9 +1,12 @@
+from datetime import date, timedelta
+
 from django import forms
 from django.contrib import messages
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -12,7 +15,8 @@ from hesaplar.yetki import rol_gerekli
 
 from . import aday_karti as ak
 from . import gelen_kutusu as gk
-from .models import Basvuru, Kanal, Sube, Temas
+from . import randevu as rd
+from .models import Basvuru, Doktor, Kanal, Randevu, Sube, Temas
 from .simulator import temas_uret
 from .telefon import GecersizTelefon
 
@@ -45,11 +49,16 @@ def _gorulebilir(kullanici):
     )
 
 
-def _kart_baglami(request, basvuru, hata=""):
+RANDEVU_EYLEMLERI = [("randevu-geldi", "Geldi"), ("randevu-gelmedi", "Gelmedi"), ("randevu-iptal", "İptal")]
+
+
+def _kart_baglami(request, basvuru, hata="", acik_form=""):
     kullanici = request.user
     return {
         "b": basvuru,
         "hata": hata,
+        "acik_form": acik_form,
+        "randevu_eylemleri": RANDEVU_EYLEMLERI,
         "eylem_yapabilir": ak.eylem_yapabilir_mi(basvuru, kullanici),
         "maskeli_telefon": ak.maskeli_telefon(basvuru.kisi.telefon),
         "cizelge": ak.zaman_cizelgesi(basvuru),
@@ -62,8 +71,12 @@ def _kart_baglami(request, basvuru, hata=""):
         "gorulebilir_idler": set(
             _gorulebilir(kullanici).filter(kisi=basvuru.kisi).values_list("pk", flat=True)
         ),
-        "randevu": basvuru.randevular.select_related("sube", "doktor").filter(durum="verildi").first(),
+        "randevu": rd.bekleyen_randevu(basvuru),
+        "randevu_gecmisi": basvuru.randevular.select_related("sube", "doktor").exclude(durum=Randevu.Durum.VERILDI),
         "subeler": Sube.objects.filter(aktif=True),
+        "doktorlar": rd.subenin_doktorlari(basvuru.tercih_sube),
+        "sureler": [int(s.total_seconds() // 60) for s in rd.SURELER],
+        "varsayilan_sure": int(rd.VARSAYILAN_SURE.total_seconds() // 60),
         "aktif_arama": ak.aktif_arama(kullanici),
     }
 
@@ -98,9 +111,47 @@ def _takip_tarihi(request):
         return None
 
 
-def _sube(request):
-    pk = request.POST.get("tercih_sube", "")
-    return Sube.objects.filter(pk=pk).first() if pk.isdigit() else None
+def _secili(model, deger):
+    deger = deger or ""
+    return model.objects.filter(pk=deger).first() if deger.isdigit() else None
+
+
+def _sube(request, alan="tercih_sube"):
+    return _secili(Sube, request.POST.get(alan))
+
+
+def _randevu_zamani(request):
+    try:
+        return forms.DateTimeField().clean(request.POST.get("zaman") or None)
+    except forms.ValidationError:
+        return None
+
+
+def _sure(request):
+    dakika = request.POST.get("sure", "")
+    return timedelta(minutes=int(dakika)) if dakika.isdigit() else None
+
+
+def _randevu_ver(request, basvuru):
+    return rd.randevu_ver(
+        basvuru,
+        request.user,
+        _sube(request, "sube"),
+        _secili(Doktor, request.POST.get("doktor")),
+        _randevu_zamani(request),
+        _sure(request),
+    )
+
+
+def _bekleyen_randevuyu_sonuclandir(durum):
+    def eylem(request, basvuru):
+        ak.eylem_kontrolu(basvuru, request.user)
+        randevu = rd.bekleyen_randevu(basvuru)
+        if randevu is None:
+            raise ak.GecersizIslem("Bekleyen Randevu yok.")
+        rd.randevu_sonuclandir(randevu, request.user, durum)
+
+    return eylem
 
 
 KART_EYLEMLERI = {
@@ -114,6 +165,10 @@ KART_EYLEMLERI = {
         b, r.user, r.POST.get("ad", ""), r.POST.get("hasta_adi", ""), _sube(r)
     ),
     "aile-basvurusu": lambda r, b: ak.aile_basvurusu_ac(b, r.user, r.POST.get("hasta_adi", "")),
+    "randevu": _randevu_ver,
+    "randevu-geldi": _bekleyen_randevuyu_sonuclandir(Randevu.Durum.GELDI),
+    "randevu-gelmedi": _bekleyen_randevuyu_sonuclandir(Randevu.Durum.GELMEDI),
+    "randevu-iptal": _bekleyen_randevuyu_sonuclandir(Randevu.Durum.IPTAL),
 }
 
 
@@ -141,7 +196,7 @@ def kart_eylemi(request, pk, eylem):
     if yeni_basvuru:
         return HttpResponse(headers={"HX-Redirect": _kart_adresi(yeni_basvuru)})
     basvuru.refresh_from_db()
-    yanit = render(request, "crm/_aday_karti.html", _kart_baglami(request, basvuru, hata))
+    yanit = render(request, "crm/_aday_karti.html", _kart_baglami(request, basvuru, hata, eylem))
     if not hata:
         yanit["HX-Trigger"] = "aramaBasladi" if eylem == "ara" else "kartGuncellendi"
     return yanit
@@ -229,6 +284,52 @@ def _geri_don(request):
     if not url_has_allowed_host_and_scheme(hedef, {request.get_host()}, request.is_secure()):
         hedef = "/"
     return redirect(hedef)
+
+
+@rol_gerekli(Kullanici.Rol.TEMSILCI, Kullanici.Rol.YONETICI)
+def subenin_doktorlari(request):
+    """Randevu formunda Şube seçilince doktor listesini yeniler."""
+    sube = _secili(Sube, request.GET.get("sube"))
+    return render(request, "crm/_doktor_secenekleri.html", {"doktorlar": rd.subenin_doktorlari(sube)})
+
+
+def _gun(request):
+    try:
+        return date.fromisoformat(request.GET.get("gun", ""))
+    except ValueError:
+        return timezone.localdate()
+
+
+@rol_gerekli(Kullanici.Rol.TEMSILCI, Kullanici.Rol.YONETICI)
+def randevular(request):
+    """Günün Randevuları. Demoda Resepsiyon rolü yok: geldi / gelmedi buradan işaretlenir."""
+    gun = _gun(request)
+    sube = _secili(Sube, request.GET.get("sube"))
+    return render(
+        request,
+        "crm/randevular.html",
+        {
+            "gun": gun,
+            "onceki_gun": gun - timedelta(days=1),
+            "sonraki_gun": gun + timedelta(days=1),
+            "sube": sube,
+            "subeler": Sube.objects.filter(aktif=True),
+            "randevular": rd.gunun_randevulari(gun, sube),
+        },
+    )
+
+
+@require_POST
+@rol_gerekli(Kullanici.Rol.TEMSILCI, Kullanici.Rol.YONETICI)
+def randevu_sonucu(request, pk):
+    randevu = get_object_or_404(Randevu.objects.select_related("sube", "doktor", "basvuru__kisi"), pk=pk)
+    try:
+        rd.randevu_sonuclandir(randevu, request.user, request.POST.get("durum", ""))
+    except ak.GecersizIslem as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, f"{randevu.basvuru.kisi}: Randevu {randevu.get_durum_display().lower()}.")
+    return _geri_don(request)
 
 
 @rol_gerekli(Kullanici.Rol.YONETICI)

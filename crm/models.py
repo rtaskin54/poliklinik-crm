@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -201,6 +203,8 @@ class Olay(models.Model):
 
 
 class Randevu(models.Model):
+    """Bir Başvurunun Şube ve doktordaki randevusu. Kurallar crm.randevu'dadır; klinik veri tutulmaz."""
+
     class Durum(models.TextChoices):
         VERILDI = "verildi", "Verildi"
         GELDI = "geldi", "Geldi"
@@ -211,13 +215,32 @@ class Randevu(models.Model):
     sube = models.ForeignKey(Sube, on_delete=models.PROTECT, related_name="randevular")
     doktor = models.ForeignKey(Doktor, on_delete=models.PROTECT, related_name="randevular")
     zaman = models.DateTimeField()
+    sure = models.DurationField("süre", default=timedelta(minutes=30))
     durum = models.CharField(max_length=10, choices=Durum, default=Durum.VERILDI)
+    veren = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verdigi_randevular",
+        help_text="Randevuyu veren Temsilci; randevu ölçütleri ona yazılır.",
+    )
     olusturma = models.DateTimeField(auto_now_add=True)
+    sonuc_zamani = models.DateTimeField("sonuçlanma", null=True, blank=True)
 
     class Meta:
         ordering = ["zaman"]
         verbose_name = "Randevu"
         verbose_name_plural = "Randevular"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["basvuru"], condition=Q(durum="verildi"), name="randevu_basvuru_basina_tek_bekleyen"
+            )
+        ]
+
+    @property
+    def bitis(self):
+        return self.zaman + self.sure
 
     def __str__(self):
         return f"{self.basvuru.kisi} · {self.sube} · {self.zaman:%d.%m.%Y %H:%M}"

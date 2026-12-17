@@ -1,0 +1,2 @@
+<option value="">— doktor —</option>
+{% for d in doktorlar %}<option value="{{ d.pk }}">{{ d }}{% if d.brans %} · {{ d.brans }}{% endif %}</option>{% empty %}<option value="" disabled>Bu Şubede doktor yok</option>{% endfor %}

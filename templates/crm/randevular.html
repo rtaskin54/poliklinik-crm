@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block baslik %}Randevular{% endblock %}
+{% block icerik %}
+<section class="randevular">
+  <header class="randevular-basligi">
+    <h1>Randevular · {{ gun|date:"d.m.Y l" }}</h1>
+    <form method="get" class="randevu-suzgeci">
+      <a href="?gun={{ onceki_gun|date:'Y-m-d' }}{% if sube %}&sube={{ sube.pk }}{% endif %}" aria-label="Önceki gün">←</a>
+      <input type="date" name="gun" value="{{ gun|date:'Y-m-d' }}" aria-label="Gün">
+      <a href="?gun={{ sonraki_gun|date:'Y-m-d' }}{% if sube %}&sube={{ sube.pk }}{% endif %}" aria-label="Sonraki gün">→</a>
+      <select name="sube" aria-label="Şube">
+        <option value="">Tüm Şubeler</option>
+        {% for s in subeler %}<option value="{{ s.pk }}"{% if s.pk == sube.pk %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+      <button type="submit">Göster</button>
+    </form>
+  </header>
+  <p class="ipucu">Demo: Şube resepsiyonunun yapacağı "geldi / gelmedi" işaretlemesi burada yapılır. Gelmedi ya da iptal edilen Randevunun Başvurusu Ulaşıldı'ya döner ve sorumlu Temsilcinin Görevlerine düşer.</p>
+  <table class="tablo">
+    <thead><tr><th>Saat</th><th>Şube</th><th>Doktor</th><th>Kişi</th><th>Hasta</th><th>Sorumlu</th><th>Durum</th><th></th></tr></thead>
+    <tbody>
+      {% for r in randevular %}
+        <tr class="randevu-{{ r.durum }}">
+          <td>{{ r.zaman|date:"H:i" }}–{{ r.bitis|date:"H:i" }}</td>
+          <td>{{ r.sube }}</td>
+          <td>{{ r.doktor }}{% if r.doktor.brans %} <span class="ipucu">· {{ r.doktor.brans }}</span>{% endif %}</td>
+          <td>{{ r.basvuru.kisi }}</td>
+          <td>{{ r.basvuru.hasta_adi|default:"Kişinin kendisi" }}</td>
+          <td>{{ r.basvuru.sorumlu|default:"—" }}</td>
+          <td>{{ r.get_durum_display }}</td>
+          <td>
+            {% if r.durum == "verildi" %}
+              <form method="post" action="{% url 'randevu_sonucu' r.pk %}" class="satir-eylemleri">
+                {% csrf_token %}<input type="hidden" name="sonra" value="{{ request.get_full_path }}">
+                <button name="durum" value="geldi">Geldi</button>
+                <button name="durum" value="gelmedi">Gelmedi</button>
+                <button name="durum" value="iptal">İptal</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="bos">Bu gün için Randevu yok.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

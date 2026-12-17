@@ -18,7 +18,7 @@
         <div><dt>Sorumlu</dt><dd>{{ b.sorumlu|default:"ortak kuyruk" }}</dd></div>
         <div><dt>Kaynak</dt><dd>{{ b.kaynak|default:"organik" }} · {{ b.get_kanal_display }}</dd></div>
         <div><dt>Takip</dt><dd>{{ b.takip_tarihi|date:"d.m.Y H:i"|default:"—" }}</dd></div>
-        <div><dt>Randevu</dt><dd>{% if randevu %}{{ randevu.zaman|date:"d.m H:i" }} · {{ randevu.sube }}{% else %}—{% endif %}</dd></div>
+        <div><dt>Randevu</dt><dd>{% if randevu %}{{ randevu.zaman|date:"d.m H:i" }} · {{ randevu.sube }} · {{ randevu.doktor }}{% else %}—{% endif %}</dd></div>
       </dl>
       {% if kisinin_basvurulari|length > 1 %}
         <nav class="basvurular" aria-label="Kişinin Başvuruları">
@@ -92,7 +92,41 @@
           </form>
         </details>
       {% endif %}
-      <button type="button" disabled title="Randevu modülü biletinde">Randevu ver</button>
+      {% if randevu %}
+        <div class="bekleyen-randevu">
+          <strong>Randevu</strong> {{ randevu.zaman|date:"d.m.Y H:i" }}<br>
+          {{ randevu.sube }} · {{ randevu.doktor }}
+          <div class="randevu-sonuclari">
+            {% for eylem, ad in randevu_eylemleri %}
+              <form method="post" action="{% url 'kart_eylemi' b.pk eylem %}" hx-post="{% url 'kart_eylemi' b.pk eylem %}">
+                {% csrf_token %}<button type="submit">{{ ad }}</button>
+              </form>
+            {% endfor %}
+          </div>
+          <span class="ipucu">Demo: Resepsiyon yerine buradan ya da Randevular ekranından işaretlenir. Gelmedi / İptal: Ulaşıldı'ya döner, yeniden Randevu görevi düşer.</span>
+        </div>
+      {% else %}
+        <details{% if hata and acik_form == "randevu" %} open{% endif %}>
+          <summary>Randevu ver</summary>
+          <form method="post" action="{% url 'kart_eylemi' b.pk 'randevu' %}" hx-post="{% url 'kart_eylemi' b.pk 'randevu' %}">
+            {% csrf_token %}
+            <label>Şube
+              <select name="sube" required hx-get="{% url 'subenin_doktorlari' %}" hx-trigger="change" hx-target="next select" hx-swap="innerHTML">
+                <option value="">— Şube —</option>
+                {% for s in subeler %}<option value="{{ s.pk }}"{% if s.pk == b.tercih_sube_id %} selected{% endif %}>{{ s }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Doktor
+              <select name="doktor" required>{% include "crm/_doktor_secenekleri.html" %}</select>
+            </label>
+            <label>Tarih ve saat <input type="datetime-local" name="zaman" step="900" required></label>
+            <label>Süre
+              <select name="sure">{% for d in sureler %}<option value="{{ d }}"{% if d == varsayilan_sure %} selected{% endif %}>{{ d }} dk</option>{% endfor %}</select>
+            </label>
+            <button type="submit">Randevu ver</button>
+          </form>
+        </details>
+      {% endif %}
       <details>
         <summary>İlgilenmiyor</summary>
         <form method="post" action="{% url 'kart_eylemi' b.pk 'ilgilenmiyor' %}" hx-post="{% url 'kart_eylemi' b.pk 'ilgilenmiyor' %}">

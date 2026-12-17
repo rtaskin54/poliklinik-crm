@@ -28,6 +28,10 @@ _Avoid_: Data, kayıt, iletişim
 Polikliniğin hizmet verdiği fiziksel lokasyonlardan biri; bir **Aday**ın randevusu bir **Şube**ye verilir. Şube sayısı zamanla artar.
 _Avoid_: Klinik, lokasyon, merkez
 
+**Randevu**:
+Bir **Başvuru**nun hastasına bir **Şube**de bir doktordan verilen tarih-saat; sonucu geldi, gelmedi ya da iptal olarak işaretlenir. Bir **Başvuru**nun aynı anda tek bekleyen **Randevu**su olur; "geldi" **Başvuru**yu kapatır ve hastayı **Hasta** yapar.
+_Avoid_: Rezervasyon, seans, muayene
+
 **Çağrı Merkezi**:
 Tüm **Şube**ler adına **Aday**larla **Temas** kuran, tek merkezde çalışan **Temsilci** ekibi.
 _Avoid_: Call center, santral (santral telefon altyapısıdır, ekip değil)

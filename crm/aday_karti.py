@@ -31,7 +31,7 @@ def eylem_yapabilir_mi(basvuru, kullanici):
     return basvuru.acik_mi and basvuru.sorumlu_id == kullanici.pk
 
 
-def _eylem_kontrolu(basvuru, kullanici):
+def eylem_kontrolu(basvuru, kullanici):
     if not basvuru.acik_mi:
         raise GecersizIslem("Bu Başvuru kapalı.")
     if basvuru.sorumlu_id is None:
@@ -40,11 +40,11 @@ def _eylem_kontrolu(basvuru, kullanici):
         raise GecersizIslem("Bu Başvurunun sorumlusu siz değilsiniz.")
 
 
-def _olay(basvuru, tur, metin, kullanici):
+def olay_yaz(basvuru, tur, metin, kullanici):
     return Olay.objects.create(basvuru=basvuru, tur=tur, metin=metin, kullanici=kullanici, zaman=timezone.now())
 
 
-def _asamaya_gec(basvuru, yeni, kullanici, aciklama=""):
+def asamaya_gec(basvuru, yeni, kullanici, aciklama=""):
     eski = basvuru.get_asama_display()
     basvuru.asama = yeni
     basvuru.kapanis = None if basvuru.acik_mi else timezone.now()
@@ -52,7 +52,7 @@ def _asamaya_gec(basvuru, yeni, kullanici, aciklama=""):
         basvuru.takip_tarihi = None
     basvuru.save(update_fields=["asama", "kapanis", "takip_tarihi"])
     metin = f"{eski} → {basvuru.get_asama_display()}"
-    _olay(basvuru, Olay.Tur.ASAMA, f"{metin}: {aciklama}" if aciklama else metin, kullanici)
+    olay_yaz(basvuru, Olay.Tur.ASAMA, f"{metin}: {aciklama}" if aciklama else metin, kullanici)
 
 
 # --- Atama ve Başvuru ---
@@ -64,7 +64,7 @@ def ustume_al(basvuru, kullanici):
         if not guncellenen:
             raise GecersizIslem("Bu iş artık ortak kuyrukta değil.")
         basvuru.sorumlu = kullanici
-        _olay(basvuru, Olay.Tur.ATAMA, f"{kullanici} işi üstüne aldı.", kullanici)
+        olay_yaz(basvuru, Olay.Tur.ATAMA, f"{kullanici} işi üstüne aldı.", kullanici)
 
 
 def aile_basvurusu_ac(basvuru, kullanici, hasta_adi):
@@ -72,7 +72,7 @@ def aile_basvurusu_ac(basvuru, kullanici, hasta_adi):
     hasta_adi = hasta_adi.strip()
     if not hasta_adi:
         raise GecersizIslem("Hastanın adını yazın.")
-    _eylem_kontrolu(basvuru, kullanici)
+    eylem_kontrolu(basvuru, kullanici)
     with transaction.atomic():
         yeni = Basvuru.objects.create(
             kisi=basvuru.kisi,
@@ -83,12 +83,12 @@ def aile_basvurusu_ac(basvuru, kullanici, hasta_adi):
             sorumlu=kullanici,
             acilis=timezone.now(),
         )
-        _olay(yeni, Olay.Tur.ATAMA, f"{hasta_adi} için ayrı Başvuru açıldı.", kullanici)
+        olay_yaz(yeni, Olay.Tur.ATAMA, f"{hasta_adi} için ayrı Başvuru açıldı.", kullanici)
     return yeni
 
 
 def bilgileri_guncelle(basvuru, kullanici, ad, hasta_adi, tercih_sube):
-    _eylem_kontrolu(basvuru, kullanici)
+    eylem_kontrolu(basvuru, kullanici)
     kisi = basvuru.kisi
     kisi.ad = ad.strip()
     kisi.save(update_fields=["ad"])
@@ -105,7 +105,7 @@ def mesaj_gonder(basvuru, kullanici, metin) -> Temas:
     metin = metin.strip()
     if not metin:
         raise GecersizIslem("Mesaj boş.")
-    _eylem_kontrolu(basvuru, kullanici)
+    eylem_kontrolu(basvuru, kullanici)
     # Gerçek entegrasyonda mesaj burada WhatsApp BSP'ye gönderilir.
     return Temas.objects.create(
         kisi=basvuru.kisi,
@@ -122,8 +122,8 @@ def not_ekle(basvuru, kullanici, metin):
     metin = metin.strip()
     if not metin:
         raise GecersizIslem("Not boş.")
-    _eylem_kontrolu(basvuru, kullanici)
-    return _olay(basvuru, Olay.Tur.NOT, metin, kullanici)
+    eylem_kontrolu(basvuru, kullanici)
+    return olay_yaz(basvuru, Olay.Tur.NOT, metin, kullanici)
 
 
 # --- Arama ---
@@ -140,7 +140,7 @@ def aktif_arama(kullanici) -> Temas | None:
 
 
 def arama_baslat(basvuru, kullanici) -> Temas:
-    _eylem_kontrolu(basvuru, kullanici)
+    eylem_kontrolu(basvuru, kullanici)
     if aktif_arama(kullanici):
         raise GecersizIslem("Önce süren aramanın sonucunu kaydedin.")
     # Gerçek entegrasyonda arama burada santrale verilir.
@@ -180,7 +180,7 @@ def arama_sonuclandir(temas, kullanici, sonuc, notu=""):
             and basvuru.acik_mi
             and basarisiz_deneme_sayisi(basvuru) >= DENEME_SINIRI
         ):
-            _asamaya_gec(basvuru, Asama.ULASILAMADI, kullanici, f"{DENEME_SINIRI} deneme sonuçsuz.")
+            asamaya_gec(basvuru, Asama.ULASILAMADI, kullanici, f"{DENEME_SINIRI} deneme sonuçsuz.")
 
 
 def basarisiz_deneme_sayisi(basvuru):
@@ -204,7 +204,7 @@ def basarisiz_deneme_sayisi(basvuru):
 
 def ulasildi(basvuru, kullanici, takip_tarihi: datetime | None):
     """Ulaşıldı'da bırakılan Başvurunun takip tarihi zorunludur; tarih gelince Görevler'e düşer."""
-    _eylem_kontrolu(basvuru, kullanici)
+    eylem_kontrolu(basvuru, kullanici)
     if takip_tarihi is None:
         raise GecersizIslem("Takip tarihi zorunlu.")
     if basvuru.asama not in (Asama.YENI, Asama.ULASILDI):
@@ -213,14 +213,14 @@ def ulasildi(basvuru, kullanici, takip_tarihi: datetime | None):
         basvuru.takip_tarihi = takip_tarihi
         basvuru.save(update_fields=["takip_tarihi"])
         if basvuru.asama == Asama.YENI:
-            _asamaya_gec(basvuru, Asama.ULASILDI, kullanici)
-        _olay(basvuru, Olay.Tur.NOT, f"Takip tarihi: {timezone.localtime(takip_tarihi):%d.%m.%Y %H:%M}", kullanici)
+            asamaya_gec(basvuru, Asama.ULASILDI, kullanici)
+        olay_yaz(basvuru, Olay.Tur.NOT, f"Takip tarihi: {timezone.localtime(takip_tarihi):%d.%m.%Y %H:%M}", kullanici)
 
 
 def ilgilenmiyor(basvuru, kullanici, neden=""):
-    _eylem_kontrolu(basvuru, kullanici)
+    eylem_kontrolu(basvuru, kullanici)
     with transaction.atomic():
-        _asamaya_gec(basvuru, Asama.ILGILENMIYOR, kullanici, neden.strip())
+        asamaya_gec(basvuru, Asama.ILGILENMIYOR, kullanici, neden.strip())
 
 
 # --- Görünüm ---

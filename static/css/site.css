@@ -100,3 +100,17 @@ button { padding: .45rem .9rem; cursor: pointer; }
 .sayac { font-variant-numeric: tabular-nums; }
 #arama-cubugu:not(:has(form, .hata)) { display: none; }
 button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Randevu */
+.bekleyen-randevu { border: 1px solid #c7d2fe; background: #eef2ff; border-radius: .375rem; padding: .5rem; font-size: .9rem; }
+.randevu-sonuclari { display: flex; gap: .35rem; margin: .4rem 0; }
+.randevu-sonuclari form { flex: 1; }
+.randevular { padding: 1rem; }
+.randevular-basligi { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+.randevu-suzgeci { display: flex; gap: .4rem; align-items: center; }
+.tablo { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tablo th, .tablo td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #e5e7eb; }
+.tablo th { color: #6b7280; font-weight: 600; }
+.satir-eylemleri { display: flex; gap: .25rem; margin: 0; }
+.randevu-geldi td { color: #166534; }
+.randevu-gelmedi td, .randevu-iptal td { color: #9ca3af; }
