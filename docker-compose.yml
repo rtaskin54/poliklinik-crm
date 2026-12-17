@@ -26,8 +26,9 @@ services:
       db:
         condition: service_healthy
     # Göç (migrate) bitip gunicorn yanıt verince sağlıklı sayılır.
+    # Host başlığı ALLOWED_HOSTS'un ilk adıdır; sunucuda yalnızca alan adına izin var.
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/giris/', timeout=3)"]
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; h = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')[0]; u.urlopen(u.Request('http://127.0.0.1:8000/giris/', headers={'Host': h}), timeout=3)"]
       interval: 5s
       timeout: 5s
       retries: 20
