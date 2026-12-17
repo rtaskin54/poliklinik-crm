@@ -34,7 +34,7 @@ Süre sıkışırsa önce 4. bölümdeki pano tabloları kısaltılır.
 
 ### 2. Pano görüntüsü (Yönetici, 1–2 dk)
 
-Pano 7 günlük görünümde açılır. Provada 7 gün zayıf kaldıysa 30 gün açılır.
+Pano **30 günlük** görünümde açılır (`/pano/?gun=30`; varsayılan 7 gün olduğu için adres bu hâliyle açılmalı). 7 günlük görünüm kullanılmaz: son günlerin Başvuruları henüz Randevuya ulaşmadığı için "Randevuya dönüşme" düşük ve kırmızı düşüş okuyla görünür (sunucu provasında %43, ▼20 puan); 30 günde %58. 30 günde fark oku çıkmaz (önceki dönemde veri yok), bu beklenen bir durum.
 
 > "30 günlük bir ekip böyle görünür: kim müsait, bekleyen işler, dönüş süreleri, Başvurudan gelen hastaya kadar huni."
 
@@ -87,7 +87,7 @@ Sağ alttaki **"Demo: Temas üret"** paneli ilk açıldığında:
 2. **Devir:** bandın altındaki "<Temsilci> çevrimdışı ve N açık işi var · **İşlerini devret**" uyarısından: bugünün işleri önceden seçili gelir; **sırayla** / tek Temsilciye / ortak kuyruğa → **Devret**.
    > "Biri hastalandığında ya da mesaiden çıktığında işleri tek tıkla dağıtılır."
 3. **Göstergeler:** 5 dk ve 15 dk dönüş, kaçan arama oranı ve diğerleri; önceki döneme göre fark.
-4. **Huni:** kısa bir süre **Bugün** görünümüne geçilir: 3a'daki Aday hunide "Geldi"de görünür. Sonra 30 gün (ya da 7 gün) görünümüne dönülür. Bugün görünümünde göstergelere değinilmez: günün başında örnek küçük, değerler kötü görünür.
+4. **Huni:** kısa bir süre **Bugün** görünümüne geçilir: 3a'daki Aday hunide "Geldi"de görünür. Sonra 30 gün görünümüne dönülür. Bugün görünümünde göstergelere değinilmez: günün başında örnek küçük, değerler kötü görünür.
 5. **Tablolar:** Kampanyalar ve Temsilciler. (Süre sıkışırsa ilk kısalan yer.)
 
 ### 5. Sonraki adımlar (~3 dk)
@@ -125,7 +125,7 @@ cd /srv/crm && docker compose exec web python manage.py demo_verisi --noinput
 
 - [ ] Sunucuda `demo_verisi` çalıştırıldı.
 - [ ] Tam prova yapıldı: yukarıdaki akış baştan sona, iki pencereyle, süre tutularak.
-- [ ] Pano **7 günlük** ve **30 günlük** görünümde kontrol edildi; 2. bölümde hangisinin açılacağına karar verildi. (Yerel provada 30 gün daha dolu çıktı; 7 günde "Kaçan aramaya 15 dk" küçük örnekle %50–100 arasında sıçradı.)
+- [ ] Pano **30 günlük** görünümde kontrol edildi: göstergeler inandırıcı, kırmızı düşüş yok.
 - [ ] Provada çıkan pürüzler düzeltildi ya da bilet olarak açıldı.
 - [ ] Müşteriye gönderilecek giriş bilgileri (adres, 1 Yönetici + 3 Temsilci kullanıcı adı, ortak şifre) ve "nasıl denenir" sayfası hazır; özel kanaldan gönderilecek.
 - [ ] Depo dışındaki soru listesi elde.
@@ -136,7 +136,7 @@ cd /srv/crm && docker compose exec web python manage.py demo_verisi --noinput
 
 - [ ] Sunucuda `demo_verisi` **yeniden** çalıştırıldı (provanın Temasları silinir, ŞİMDİ bandı taze görünür). Komut geri bildirimlere dokunmaz; demo hesaplarını yeniden kurar ve **üç Temsilciyi de Müsait** yapar.
 - [ ] Yönetici hesabıyla **Yönetim → Kullanıcılar** (`/yonetim/hesaplar/kullanici/`): sunucunun kullanmayacağı iki Temsilcinin Durumu **Çevrimdışı** yapıldı. Yoksa simülatörün ürettiği yeni işler sırayla dağıtılır ve 3a'daki Aday başka Temsilciye düşer; sunucu onunla çalışamaz. (Yan etkisi iyi: panoda "çevrimdışı ve N açık işi var" uyarısı çıkar, devir oradan gösterilir.)
-- [ ] İki pencere açıldı ve girildi: normal pencerede Temsilci, gizli pencerede Yönetici.
+- [ ] İki pencere açıldı ve girildi: normal pencerede Temsilci, gizli pencerede Yönetici; Yönetici penceresinde pano `/pano/?gun=30` ile açık.
 - [ ] Pano açılıyor; simülatör paneli ve geri bildirim düğmesi görünüyor.
 - [ ] Toplantıya birkaç dakika erken girildi; ses, görüntü ve ekran paylaşımı çalışıyor. Diğer sekme ve uygulamalar kapalı (paylaşılan ekranda giriş bilgisi ya da `.env` görünmesin).
 
