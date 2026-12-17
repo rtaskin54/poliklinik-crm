@@ -58,12 +58,19 @@ KAMPANYALAR = {
 }
 ORGANIK_CARPAN = 1.15
 
-# Temsilci kullanıcı adı → (pay, ilk dönüş medyanı dk, randevuya dönüşme çarpanı).
+# Temsilci kullanıcı adı → (pay, ilk dönüş medyanı dk, kaçan aramaya dönüş medyanı dk, randevuya dönüşme çarpanı).
+# Pano 5 dk hedefini profile göre yaklaşık %95 / %85 / %68 tutturur (ekipte ~%80–88); kaçan aramaya dönüş
+# medyanı 15 dk hedefini ayrıca belirler.
 TEMSILCI_PROFILI = {
-    "temsilci1": (0.38, 2.5, 1.15),
-    "temsilci2": (0.34, 5.0, 1.0),
-    "temsilci3": (0.28, 9.0, 0.85),
+    "temsilci1": (0.38, 1.5, 3.125, 1.15),
+    "temsilci2": (0.34, 2.5, 6.25, 1.0),
+    "temsilci3": (0.28, 4.0, 11.25, 0.85),
 }
+KANALLAR = {Kanal.WHATSAPP: 35, Kanal.ARAMA: 30, Kanal.META_FORMU: 25, Kanal.WEB_FORMU: 10}
+# Saat → ağırlık. Mesajlar ve formlar az da olsa gece de gelir; insanlar kapalı saatte nadiren arar.
+SAAT_AGIRLIKLARI = [1, 0, 0, 0, 0, 0, 1, 2, 4, 7, 9, 9, 8, 8, 8, 8, 8, 8, 7, 7, 6, 5, 3, 2]
+ARAMA_SAAT_AGIRLIKLARI = [0, 0, 0, 0, 0, 0, 0, 0, 1, 7, 9, 9, 8, 8, 8, 8, 8, 8, 7, 7, 1, 1, 0, 0]
+MESAIDE_KACMA = 0.08  # Mesai içinde gelen aramanın kaçma olasılığı (hat dolu, herkes görüşmede)
 
 MESAI = (time(9, 0), time(20, 0))  # Temsilcilerin çalıştığı saatler; settings.MESAI ile aynı tutulmalı
 
@@ -165,9 +172,10 @@ class _Uretici:
             # Hafta sonu daha az başvuru gelir; son günler biraz daha yoğun (kampanya ısınıyor).
             ortalama = (6 if gun.weekday() >= 5 else 11) + 3 * i / self.gun
             for _ in range(self._poisson(ortalama)):
-                zaman = self._gun_icinde_zaman(gun)
+                kanal = self.rng.choices(list(KANALLAR), weights=list(KANALLAR.values()))[0]
+                zaman = self._gun_icinde_zaman(gun, kanal)
                 if zaman < self.simdi:
-                    self._basvuru_oynat(zaman)
+                    self._basvuru_oynat(kanal, zaman)
         self._simdiki_isler()
 
     def _simdiki_isler(self):
@@ -181,11 +189,8 @@ class _Uretici:
 
     # --- Bir Başvurunun hikâyesi ---
 
-    def _basvuru_oynat(self, t0):
-        temsilci, (_, medyan, temsilci_carpani) = self._temsilci_sec()
-        kanal = self.rng.choices(
-            [Kanal.WHATSAPP, Kanal.ARAMA, Kanal.META_FORMU, Kanal.WEB_FORMU], weights=[38, 24, 28, 10]
-        )[0]
+    def _basvuru_oynat(self, kanal, t0):
+        temsilci, (_, medyan, kacan_medyani, temsilci_carpani) = self._temsilci_sec()
         temas = self._gelen_yeni(kanal, t0, temsilci)
         basvuru = temas.basvuru
         if basvuru.acilis != t0:
@@ -193,7 +198,7 @@ class _Uretici:
         kaynak_carpani = KAMPANYALAR[basvuru.kaynak][1] if basvuru.kaynak in KAMPANYALAR else ORGANIK_CARPAN
         carpan = temsilci_carpani * kaynak_carpani
         try:
-            ulasma = self._ilk_temas(basvuru, temas, temsilci, medyan)
+            ulasma = self._ilk_temas(basvuru, temas, temsilci, medyan, kacan_medyani)
             if ulasma is None:
                 return
             self._ulasildi(basvuru, temsilci, ulasma)
@@ -201,11 +206,11 @@ class _Uretici:
         except _Bitti:
             pass
 
-    def _ilk_temas(self, basvuru, temas, temsilci, medyan):
+    def _ilk_temas(self, basvuru, temas, temsilci, medyan, kacan_medyani):
         """İlk dönüş ve ulaşma denemeleri; Kişiye ulaşılan an ya da (Ulaşılamadı ise) None."""
         t = temas.zaman
         if temas.kanal == Kanal.ARAMA:
-            if self.rng.random() < 0.8 and self._mesaide(t):
+            if self.rng.random() >= MESAIDE_KACMA and self._mesaide(t):
                 self._arama_sonucu(temas, Sonuc.CEVAPLANDI, temsilci, self.rng.choice(GORUSME_NOTLARI))
                 return t + timedelta(minutes=self.rng.randint(2, 6))
             self._arama_sonucu(temas, Sonuc.KACTI)
@@ -225,7 +230,7 @@ class _Uretici:
             if deneme:
                 t = self._sonraki_gun_mesai(t)
             else:
-                t = self._kacana_donus(t, medyan) if kacti else self._donus(t, medyan)
+                t = self._kacana_donus(t, kacan_medyani) if kacti else self._donus(t, medyan)
             if self.rng.random() < (0.6 if deneme == 0 else 0.35):
                 return self._gorusulen_arama(basvuru, temsilci, t)
             self._giden_arama(basvuru, t, temsilci, Sonuc.CEVAPSIZ)
@@ -415,16 +420,16 @@ class _Uretici:
         return MESAI[0] <= yerel.time() < MESAI[1]
 
     def _mesai_basi(self, t):
-        """t mesai içindeyse t; değilse bir sonraki mesai başlangıcı (birkaç dakika sonrası)."""
+        """t mesai içindeyse t; değilse bir sonraki mesai başlangıcı (gece birikenler açılışta sırayla ele alınır)."""
         yerel = timezone.localtime(t, self.tz)
         if self._mesaide(t):
             return t
         gun = yerel.date() + timedelta(days=1 if yerel.time() >= MESAI[1] else 0)
-        return datetime.combine(gun, MESAI[0], tzinfo=self.tz) + timedelta(minutes=self.rng.randint(0, 25))
+        return datetime.combine(gun, MESAI[0], tzinfo=self.tz) + timedelta(minutes=self.rng.randint(0, 3))
 
     def _donus(self, t, medyan):
-        """Temsilcinin dönüş anı: mesai içinde medyanı çevresinde, uzun kuyruklu."""
-        dakika = min(240.0, self.rng.lognormvariate(math.log(medyan), 0.9))
+        """Temsilcinin dönüş anı: mesai içinde medyanı çevresinde, kısa bir kuyrukla."""
+        dakika = min(240.0, self.rng.lognormvariate(math.log(medyan), 0.6))
         return self._mesai_basi(t) + timedelta(minutes=dakika)
 
     def _kacana_donus(self, t, medyan):
@@ -435,16 +440,15 @@ class _Uretici:
         if not self._mesaide(t):
             gun = yerel.date() + timedelta(days=1 if yerel.time() >= MESAI[1] else 0)
             t = datetime.combine(gun, MESAI[0], tzinfo=self.tz)
-        return t + timedelta(minutes=min(240.0, self.rng.lognormvariate(math.log(medyan * 1.25), 0.5)))
+        return t + timedelta(minutes=min(240.0, self.rng.lognormvariate(math.log(medyan), 0.5)))
 
     def _sonraki_gun_mesai(self, t):
         gun = timezone.localtime(t, self.tz).date() + timedelta(days=1)
         return datetime.combine(gun, MESAI[0], tzinfo=self.tz) + timedelta(minutes=self.rng.randint(0, 9 * 60))
 
-    def _gun_icinde_zaman(self, gun):
-        # Başvurular çoğunlukla gündüz ve akşamüstü gelir; az da olsa gece.
-        saat = self.rng.choices(range(24), weights=[1, 0, 0, 0, 0, 0, 1, 2, 4, 7, 9, 9, 8, 8, 8, 8, 8, 8, 7, 7,
-                                                       6, 5, 3, 2])[0]
+    def _gun_icinde_zaman(self, gun, kanal):
+        agirliklar = ARAMA_SAAT_AGIRLIKLARI if kanal == Kanal.ARAMA else SAAT_AGIRLIKLARI
+        saat = self.rng.choices(range(24), weights=agirliklar)[0]
         return datetime.combine(gun, time(saat, self.rng.randint(0, 59)), tzinfo=self.tz)
 
     def _poisson(self, ortalama):
