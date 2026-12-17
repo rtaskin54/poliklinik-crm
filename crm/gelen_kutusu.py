@@ -102,6 +102,11 @@ def sekme_sayilari(kullanici):
     )
 
 
+def geciken_isler(simdi):
+    """Dönüş hedefi geçmiş açık Başvurular (Yönetici panosunun ŞİMDİ bandı), en çok geciken önce."""
+    return _isaretle(Basvuru.objects.acik()).filter(hedef__lt=simdi).order_by("hedef")
+
+
 def donus_hedefi(basvuru):
     """_isaretle'den geçmiş bir Başvurunun dönüş hedefi; bekleyen Temas yoksa None."""
     return basvuru.hedef

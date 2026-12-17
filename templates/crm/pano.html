@@ -1,3 +1,176 @@
 {% extends "base.html" %}
 {% block baslik %}Pano{% endblock %}
-{% block icerik %}<h1>Yönetici panosu</h1><p>Henüz yapılmadı.</p>{% endblock %}
+{% block icerik %}
+<div class="pano">
+  <header class="pano-basligi">
+    <h1>Yönetici panosu</h1>
+    <form method="get" class="pano-filtreleri" aria-label="Filtreler">
+      <span class="donemler" role="group" aria-label="Dönem">
+        {% for gun, ad in donemler %}<button name="gun" value="{{ gun }}"{% if filtre.gun == gun %} aria-pressed="true" class="secili"{% endif %}>{{ ad }}</button>{% endfor %}
+      </span>
+      <label>Şube
+        <select name="sube"><option value="">Tümü</option>
+          {% for s in subeler %}<option value="{{ s.pk }}"{% if filtre.sube.pk == s.pk %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select></label>
+      <label>Kanal
+        <select name="kanal"><option value="">Tümü</option>
+          {% for kod, ad in kanallar %}<option value="{{ kod }}"{% if filtre.kanal == kod %} selected{% endif %}>{{ ad }}</option>{% endfor %}
+        </select></label>
+      <label>Temsilci
+        <select name="temsilci"><option value="">Tümü</option>
+          {% for t in tum_temsilciler %}<option value="{{ t.pk }}"{% if filtre.temsilci.pk == t.pk %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select></label>
+      <button type="submit" name="gun" value="{{ filtre.gun }}">Uygula</button>
+      <span class="ipucu">{{ donem.bas|date:"d.m.Y" }} – bugün · kıyas: önceki {% if filtre.gun == 1 %}gün{% else %}{{ filtre.gun }} gün{% endif %}
+        · <span class="etiket iyi">hedefte</span> <span class="etiket orta">yakın</span> <span class="etiket kotu">hedef dışı</span></span>
+    </form>
+  </header>
+
+  {# --- ŞİMDİ: canlı, filtreden bağımsız --- #}
+  <section class="simdi" aria-label="Şimdi">
+    <strong>ŞİMDİ</strong>
+    <span><b>{{ simdi.musait }}</b> Müsait</span>
+    <span><b>{{ simdi.molada }}</b> Molada</span>
+    <span><b>{{ simdi.cevrimdisi }}</b> Çevrimdışı</span>
+    <span><b>{{ simdi.ortak_kuyruk }}</b> iş ortak kuyrukta</span>
+    <details class="gecikenler"{% if not simdi.gecikenler %} hidden{% endif %}>
+      <summary class="{% if simdi.gecikenler %}kotu{% endif %}"><b>{{ simdi.gecikenler|length }}</b> iş dönüş hedefini aştı</summary>
+      <table class="tablo">
+        <thead><tr><th>Kişi</th><th>Son kanal</th><th>Sorumlu</th><th>Gecikme</th><th>Ata</th></tr></thead>
+        <tbody>
+          {% for b, gecikme in simdi.gecikenler %}
+            <tr>
+              <td>{{ b.kisi }}</td>
+              <td>{{ b.get_kanal_display }}</td>
+              <td>{{ b.sorumlu|default:"Ortak kuyruk" }}</td>
+              <td>{{ gecikme }}</td>
+              <td>
+                <form method="post" action="{% url 'pano_ata' b.pk %}" class="satir-eylemleri">
+                  {% csrf_token %}<input type="hidden" name="sonra" value="{{ request.get_full_path }}">
+                  <select name="temsilci" aria-label="Temsilci" required>
+                    <option value="">Müsait Temsilci…</option>
+                    {% for t in simdi.musait_temsilciler %}{% if t.pk != b.sorumlu_id %}<option value="{{ t.pk }}">{{ t }}</option>{% endif %}{% endfor %}
+                  </select>
+                  <button type="submit">Ata</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </section>
+
+  {% for t in simdi.giris_yapmayanlar %}
+    <p class="uyari">{{ t }} çevrimdışı ve {{ t.acik_is }} açık işi var.
+      <a href="?{{ filtre_sorgusu }}{% if filtre_sorgusu %}&{% endif %}devret={{ t.pk }}#devir">İşlerini devret</a></p>
+  {% endfor %}
+
+  {% if devredilen %}
+    <section class="devir" id="devir" aria-label="İş devri">
+      <h2>{{ devredilen }} · işlerini devret</h2>
+      {% if devir_isleri %}
+        <form method="post" action="{% url 'pano_devret' devredilen.pk %}">
+          {% csrf_token %}<input type="hidden" name="sonra" value="{% url 'pano' %}?{{ filtre_sorgusu }}">
+          <p class="ipucu">Bugünün işleri (yanıt bekleyen ya da takibi bugün olan) önceden seçili. Devir elle yapılır, zaman çizelgesine yazılır; ölçütler işi kim yaparsa ona yazılır.</p>
+          <ul class="devir-isleri">
+            {% for b, bugun in devir_isleri %}
+              <li><label><input type="checkbox" name="basvuru" value="{{ b.pk }}"{% if bugun %} checked{% endif %}>
+                {{ b.kisi }} · {{ b.get_asama_display }}
+                {% if b.hedef %}<span class="geri-sayim" data-hedef="{{ b.hedef|date:'c' }}"></span>{% elif b.takip_tarihi %}<span class="ipucu">takip {{ b.takip_tarihi|date:"d.m H:i" }}</span>{% endif %}
+              </label></li>
+            {% endfor %}
+          </ul>
+          <fieldset class="devir-hedefi">
+            <legend>Kime?</legend>
+            {% for kod, ad in devir_hedefleri %}
+              <label><input type="radio" name="hedef" value="{{ kod }}"{% if forloop.first %} checked{% endif %}> {{ ad }}</label>
+            {% endfor %}
+            <select name="temsilci" aria-label="Tek Temsilci">
+              <option value="">Temsilci (tek Temsilciye ver için)…</option>
+              {% for t in tum_temsilciler %}{% if t.pk != devredilen.pk %}<option value="{{ t.pk }}">{{ t }} · {{ t.get_durum_display }}</option>{% endif %}{% endfor %}
+            </select>
+          </fieldset>
+          <button type="submit" class="birincil">Devret</button>
+          <a href="?{{ filtre_sorgusu }}">Vazgeç</a>
+        </form>
+      {% else %}
+        <p>{{ devredilen }} Temsilcisinin açık işi yok. <a href="?{{ filtre_sorgusu }}">Kapat</a></p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {# --- Göstergeler --- #}
+  <section class="gostergeler" aria-label="Göstergeler">
+    {% for k in kartlar %}
+      <article class="gosterge {{ k.renk }}">
+        <h2>{{ k.gosterge.ad }}</h2>
+        <b>{{ k.deger }}</b>
+        {% if k.fark %}<span class="fark {{ k.fark.1 }}">{{ k.fark.0 }}</span>{% else %}<span class="fark">önceki dönemde veri yok</span>{% endif %}
+        {% if k.cizgi %}<svg class="egilim" viewBox="0 0 120 28" width="120" height="28" aria-hidden="true"><polyline points="{{ k.cizgi }}"/></svg>{% endif %}
+        {% if k.not_ %}<p class="ipucu">{{ k.not_ }}</p>{% endif %}
+      </article>
+    {% endfor %}
+  </section>
+
+  <div class="pano-ikili">
+    <section class="kutu" aria-label="Dönüşüm hunisi">
+      <h2>Dönüşüm hunisi</h2>
+      {% for a in huni %}
+        <div class="huni-adimi">
+          <span>{{ a.ad }}</span>
+          <div class="huni-cubugu"><div style="width: {{ a.genislik }}%">{{ a.sayi }}</div></div>
+          <span class="ipucu">{% if a.gecis is not None %}%{{ a.gecis|floatformat:0 }} geçiş{% endif %}</span>
+        </div>
+      {% endfor %}
+    </section>
+
+    <section class="kutu" aria-label="Aşamada bekleyenler">
+      <h2>Aşamada bekleyenler <span class="ipucu">(anlık)</span></h2>
+      {% for g in bekleyenler %}
+        <details class="bekleyen">
+          <summary><b class="{% if g.sayi %}{{ g.ciddiyet }}{% endif %}">{{ g.sayi }}</b> {{ g.baslik }}</summary>
+          {% if g.kayitlar %}
+            <ul>{% for kisi, sorumlu, ayrinti in g.kayitlar %}<li>{{ kisi }} · {{ sorumlu|default:"Ortak kuyruk" }} · <span class="ipucu">{{ ayrinti }}</span></li>{% endfor %}</ul>
+            {% if g.sayi > g.kayitlar|length %}<p class="ipucu">Toplam {{ g.sayi }}; ilk {{ g.kayitlar|length }} kayıt gösteriliyor.</p>{% endif %}
+          {% else %}<p class="ipucu">Yok.</p>{% endif %}
+        </details>
+      {% endfor %}
+    </section>
+  </div>
+
+  <section class="kutu" aria-label="Kampanyalar">
+    <h2>Kampanyalar</h2>
+    <table class="tablo pano-tablosu">
+      <thead><tr><th>Kampanya</th><th>Başvuru</th>{% for g in kampanya_gostergeleri %}<th>{{ g.ad }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for s in kampanyalar %}
+          <tr><td>{{ s.ad }}</td><td>{{ s.olcu.basvuru }}</td>{% for deger, renk in s.hucreler %}<td class="{{ renk }}">{{ deger }}</td>{% endfor %}</tr>
+        {% empty %}
+          <tr><td colspan="6" class="bos">Bu dönemde Başvuru yok.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="kutu" aria-label="Temsilciler">
+    <h2>Temsilciler</h2>
+    <table class="tablo pano-tablosu">
+      <thead><tr><th>Temsilci</th><th>Başvuru</th>{% for g in gostergeler %}<th>{{ g.ad }}</th>{% endfor %}<th>Durum</th><th>Açık iş</th><th></th></tr></thead>
+      <tbody>
+        <tr class="ekip"><td>{{ ekip.ad }}</td><td>{{ ekip.olcu.basvuru }}</td>{% for deger, renk in ekip.hucreler %}<td class="{{ renk }}">{{ deger }}</td>{% endfor %}<td></td><td></td><td></td></tr>
+        {% for s in temsilciler %}
+          <tr>
+            <td>{{ s.ad }}</td><td>{{ s.olcu.basvuru }}</td>
+            {% for deger, renk in s.hucreler %}<td class="{{ renk }}">{{ deger }}</td>{% endfor %}
+            <td><span class="durum-{{ s.temsilci.durum }}">{{ s.temsilci.get_durum_display }}</span></td>
+            <td>{{ s.acik_is }}</td>
+            <td>{% if s.acik_is %}<a href="?{{ filtre_sorgusu }}{% if filtre_sorgusu %}&{% endif %}devret={{ s.temsilci.pk }}#devir">Devret</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="ipucu">İlk dönüş ve 5 dk: yanıtı veren Temsilciye; Başvuru, dönüşme ve kaçan aramaya dönüş: sorumluya; randevuya gelme: Randevuyu verene yazılır. Kalite puanı demoda yok.</p>
+  </section>
+</div>
+{% endblock %}

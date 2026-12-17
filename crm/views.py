@@ -10,11 +10,13 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from hesaplar.models import Kullanici
+from hesaplar.models import Kullanici, Temsilci
 from hesaplar.yetki import rol_gerekli
 
 from . import aday_karti as ak
+from . import devir
 from . import gelen_kutusu as gk
+from . import pano as pn
 from . import randevu as rd
 from .models import Basvuru, Doktor, Kanal, Randevu, Sube, Temas
 from .simulator import temas_uret
@@ -334,5 +336,63 @@ def randevu_sonucu(request, pk):
 
 @rol_gerekli(Kullanici.Rol.YONETICI)
 def pano(request):
-    # Yönetici panosu (demo) biletinde doldurulacak.
-    return render(request, "crm/pano.html")
+    filtre = pn.Filtre.istekten(request.GET)
+    simdi = timezone.now()
+    baglam = pn.pano(filtre, simdi)
+    sorgu = request.GET.copy()
+    sorgu.pop("devret", None)
+    baglam.update(
+        {
+            "filtre": filtre,
+            "filtre_sorgusu": sorgu.urlencode(),
+            "donemler": pn.DONEMLER,
+            "subeler": Sube.objects.filter(aktif=True),
+            "kanallar": Kanal.choices,
+            "tum_temsilciler": Temsilci.objects.filter(is_active=True).order_by("first_name", "username"),
+            "gostergeler": [pn.GOSTERGE[k] for k in pn.TEMSILCI_SUTUNLARI],
+            "kampanya_gostergeleri": [pn.GOSTERGE[k] for k in pn.TABLO_SUTUNLARI],
+            "simdi": pn.simdi_bandi(simdi),
+            "devir_hedefleri": devir.HEDEFLER,
+        }
+    )
+    devredilen = _secili(Temsilci, request.GET.get("devret"))
+    if devredilen:
+        baglam["devredilen"] = devredilen
+        baglam["devir_isleri"] = pn.devir_isleri(devredilen, simdi)
+    return render(request, "crm/pano.html", baglam)
+
+
+@require_POST
+@rol_gerekli(Kullanici.Rol.YONETICI)
+def pano_ata(request, pk):
+    """ŞİMDİ bandı: geciken bir işi elle bir Temsilciye verir."""
+    basvuru = get_object_or_404(Basvuru.objects.select_related("sorumlu", "kisi"), pk=pk)
+    temsilci = _secili(Temsilci, request.POST.get("temsilci"))
+    try:
+        devir.ata(basvuru, temsilci, request.user)
+    except ak.GecersizIslem as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, f"{basvuru.kisi}: iş {temsilci} adlı Temsilciye verildi.")
+    return _geri_don(request)
+
+
+@require_POST
+@rol_gerekli(Kullanici.Rol.YONETICI)
+def pano_devret(request, pk):
+    """Bir Temsilcinin seçilen açık işlerini devreder."""
+    kaynak = get_object_or_404(Temsilci.objects.all(), pk=pk)
+    idler = [int(i) for i in request.POST.getlist("basvuru") if i.isdigit()]
+    try:
+        sayi = devir.devret(
+            kaynak,
+            idler,
+            request.POST.get("hedef", ""),
+            request.user,
+            _secili(Temsilci, request.POST.get("temsilci")),
+        )
+    except ak.GecersizIslem as e:
+        messages.error(request, str(e))
+        return _geri_don(request)
+    messages.success(request, f"{kaynak}: {sayi} iş devredildi.")
+    return _geri_don(request)

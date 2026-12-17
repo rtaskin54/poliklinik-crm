@@ -17,4 +17,6 @@ urlpatterns = [
     path("durum/", views.durum_degistir, name="durum_degistir"),
     path("demo/temas-uret/", views.temas_uret_gorunumu, name="temas_uret"),
     path("pano/", views.pano, name="pano"),
+    path("pano/ata/<int:pk>/", views.pano_ata, name="pano_ata"),
+    path("pano/devret/<int:pk>/", views.pano_devret, name="pano_devret"),
 ]
