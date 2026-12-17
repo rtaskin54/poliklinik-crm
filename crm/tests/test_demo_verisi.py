@@ -18,7 +18,7 @@ class DemoVerisiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.simdi = timezone.now()
-        demo_verisini_kur("demo", tohum=7, gun=10, simdi=cls.simdi)
+        demo_verisini_kur("demo", tohum=7, gun=14, simdi=cls.simdi)
 
     def test_subeler_doktorlar_ve_demo_hesaplari_kurulur(self):
         self.assertEqual(Sube.objects.count(), 3)

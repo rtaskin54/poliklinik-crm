@@ -53,24 +53,24 @@ class DonusHedefiTests(TestCase):
     def test_hedef_bekleyen_en_eski_gelen_temastan_bes_dakika_sonra(self):
         t = gelen("05000000001", dk_once=3)
         gelen("05000000001", dk_once=1)
-        b = gk.isler(self.elif_, gk.BENIM).get()
+        b = gk.isler(self.elif_, gk.BENIM)[0]
         self.assertEqual(gk.donus_hedefi(b), t.zaman + gk.ILK_DONUS_HEDEFI)
         self.assertEqual(b.yanitsiz_whatsapp, 2)
 
     def test_giden_temas_bekleyenleri_sifirlar_sonraki_gelen_yeni_hedef_acar(self):
         b = gelen("05000000001", dk_once=10).basvuru
         giden(b, dk_once=8)
-        self.assertIsNone(gk.donus_hedefi(gk.isler(self.elif_, gk.BENIM).get()))
+        self.assertIsNone(gk.donus_hedefi(gk.isler(self.elif_, gk.BENIM)[0]))
 
         t = gelen("05000000001", dk_once=2)
-        b = gk.isler(self.elif_, gk.BENIM).get()
+        b = gk.isler(self.elif_, gk.BENIM)[0]
         self.assertEqual(gk.donus_hedefi(b), t.zaman + gk.ILK_DONUS_HEDEFI)
         self.assertEqual(b.yanitsiz_whatsapp, 1)
 
     def test_yanitsiz_whatsapp_sayisina_form_ve_arama_girmez(self):
         gelen("05000000001", kanal=Kanal.META_FORMU)
         gelen("05000000001", kanal=Kanal.ARAMA)
-        self.assertEqual(gk.isler(self.elif_, gk.BENIM).get().yanitsiz_whatsapp, 0)
+        self.assertEqual(gk.isler(self.elif_, gk.BENIM)[0].yanitsiz_whatsapp, 0)
 
     def test_en_acil_is_en_ustte_bekleyen_yoksa_en_alta(self):
         cevaplanmis = gelen("05000000001", dk_once=30).basvuru

@@ -18,6 +18,9 @@ Göstergeler:
 - Randevuya gelme: dönemde saati gelen ve geldi / gelmedi işaretlenen Randevulardan gelenlerin
   payı; iptaller sayılmaz (Randevuyu veren Temsilciye yazılır).
 
+5 dk ve 15 dk hedeflerinin süresi yalnızca mesai içinde işler (bkz. mesai): mesai dışında gelen Temasın
+hedefi bir sonraki mesai başlangıcından sayılır. İlk dönüş medyanı duvar saatiyle ölçülür.
+
 Renk kuralı: hedefi olan göstergeler (5 dk, 15 dk) sabit eşikle (≥%85 iyi, ≥%70 orta, altı kötü),
 hedefi olmayanlar tablolarda ekip değerine göre renklenir.
 
@@ -36,6 +39,7 @@ from django.utils import timezone
 from hesaplar.models import Kullanici, Temsilci
 
 from . import gelen_kutusu as gk
+from . import mesai
 from .models import Basvuru, Kanal, Olay, Randevu, Sube, Temas
 
 Asama = Basvuru.Asama
@@ -259,10 +263,11 @@ def _oran(pay, payda):
 
 
 def _hedefte_mi(sure, baslangic, hedef, simdi):
-    """True / False; yanıt yok ve hedef henüz geçmediyse None (sayılmaz)."""
+    """True / False; yanıt yok ve hedef henüz geçmediyse None (sayılmaz). Süre yalnızca mesai içinde işler."""
+    son = mesai.hedef(baslangic, hedef)
     if sure is not None:
-        return sure <= hedef
-    return False if simdi - baslangic > hedef else None
+        return baslangic + sure <= son
+    return False if simdi > son else None
 
 
 def olc(kayitlar: Kayitlar, simdi, temsilci_id=None, kaynak=None) -> dict:
@@ -538,8 +543,9 @@ def simdi_bandi(simdi):
 def devir_isleri(temsilci, simdi):
     """Devir panelinde listelenen açık işler; bugünün işleri (yanıt bekleyen ya da takibi bugün) önceden seçili."""
     gun_sonu = _gun_basi(timezone.localtime(simdi).date() + timedelta(days=1))
-    isler = gk._isaretle(Basvuru.objects.acik().filter(sorumlu=temsilci)).order_by(
-        F("hedef").asc(nulls_last=True), F("takip_tarihi").asc(nulls_last=True)
+    isler = sorted(
+        gk.isaretli(Basvuru.objects.acik().filter(sorumlu=temsilci).order_by(F("takip_tarihi").asc(nulls_last=True))),
+        key=lambda b: (b.hedef is None, b.hedef or simdi),
     )
     return [(b, b.hedef is not None or (b.takip_tarihi is not None and b.takip_tarihi < gun_sonu)) for b in isler]
 

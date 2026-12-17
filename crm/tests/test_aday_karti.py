@@ -20,7 +20,7 @@ def gelen(telefon="05000000001", kanal=Kanal.WHATSAPP, dk_once=0, **kw):
 
 
 def benim_isim(kullanici):
-    return gk.isler(kullanici, gk.BENIM).get()
+    return gk.isler(kullanici, gk.BENIM)[0]
 
 
 class YazismaTests(TestCase):

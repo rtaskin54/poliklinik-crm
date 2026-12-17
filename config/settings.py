@@ -2,6 +2,7 @@
 
 import os
 import sys
+from datetime import time
 from pathlib import Path
 
 import dj_database_url
@@ -84,6 +85,12 @@ AUTH_PASSWORD_VALIDATORS = []  # Demo: ortak demo şifresi; canlı sürümde aç
 
 if "test" in sys.argv[1:2]:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # yalnızca testleri hızlandırmak için
+
+# Mesai: Çağrı Merkezinin Temas karşıladığı saatler (yerel saat, her gün). Dönüş hedeflerinin süresi
+# yalnızca mesai içinde işler; None her an mesai demektir. Gerçek saatler müşteriyle netleşecek.
+MESAI = (time(9, 0), time(20, 0))
+if "test" in sys.argv[1:2]:
+    MESAI = None  # testler gerçek saatle çalışır; mesai kuralı kendi testlerinde override_settings ile açılır
 
 LANGUAGE_CODE = "tr"
 TIME_ZONE = "Europe/Istanbul"

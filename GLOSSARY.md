@@ -36,6 +36,10 @@ _Avoid_: Rezervasyon, seans, muayene
 Tüm **Şube**ler adına **Aday**larla **Temas** kuran, tek merkezde çalışan **Temsilci** ekibi.
 _Avoid_: Call center, santral (santral telefon altyapısıdır, ekip değil)
 
+**Mesai**:
+**Çağrı Merkezi**'nin **Temas** karşıladığı saatler. Dönüş hedeflerinin süresi yalnızca mesai içinde işler; mesai dışında gelen bir **Temas**ın hedefi bir sonraki mesai başlangıcından itibaren sayılır.
+_Avoid_: Çalışma saatleri, açık saatler
+
 **Temsilci**:
 **Çağrı Merkezi**'nde **Aday**larla **Temas** kuran ve **Başvuru**ları yürüten kişi; şube personeli (resepsiyon) **Temsilci** değildir.
 _Avoid_: Çalışan, agent, operatör, müşteri temsilcisi

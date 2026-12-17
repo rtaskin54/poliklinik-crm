@@ -65,7 +65,7 @@ TEMSILCI_PROFILI = {
     "temsilci3": (0.28, 9.0, 0.85),
 }
 
-MESAI = (time(9, 0), time(20, 0))
+MESAI = (time(9, 0), time(20, 0))  # Temsilcilerin çalıştığı saatler; settings.MESAI ile aynı tutulmalı
 
 KARSILAMA = [
     "Merhaba, Örnek Poliklinik'ten yazıyorum. Size nasıl yardımcı olabilirim?",
@@ -220,8 +220,12 @@ class _Uretici:
                 return self._gorusulen_arama(basvuru, temsilci, t + timedelta(minutes=1))
 
         # Form, kaçan arama ya da yanıtsız WhatsApp: Temsilci arar; en fazla 3 deneme.
+        kacti = temas.kanal == Kanal.ARAMA
         for deneme in range(3):
-            t = self._donus(t, medyan) if deneme == 0 else self._sonraki_gun_mesai(t)
+            if deneme:
+                t = self._sonraki_gun_mesai(t)
+            else:
+                t = self._kacana_donus(t, medyan) if kacti else self._donus(t, medyan)
             if self.rng.random() < (0.6 if deneme == 0 else 0.35):
                 return self._gorusulen_arama(basvuru, temsilci, t)
             self._giden_arama(basvuru, t, temsilci, Sonuc.CEVAPSIZ)
@@ -422,6 +426,16 @@ class _Uretici:
         """Temsilcinin dönüş anı: mesai içinde medyanı çevresinde, uzun kuyruklu."""
         dakika = min(240.0, self.rng.lognormvariate(math.log(medyan), 0.9))
         return self._mesai_basi(t) + timedelta(minutes=dakika)
+
+    def _kacana_donus(self, t, medyan):
+        """Kaçan aramaya dönüş: öncelikli iş; gece kaçanlara sabah mesai açılır açılmaz dönülür.
+
+        Pano 15 dk hedefini Temsilci profiline göre yaklaşık %100 / %96 / %72 tutturur."""
+        yerel = timezone.localtime(t, self.tz)
+        if not self._mesaide(t):
+            gun = yerel.date() + timedelta(days=1 if yerel.time() >= MESAI[1] else 0)
+            t = datetime.combine(gun, MESAI[0], tzinfo=self.tz)
+        return t + timedelta(minutes=min(240.0, self.rng.lognormvariate(math.log(medyan * 1.25), 0.5)))
 
     def _sonraki_gun_mesai(self, t):
         gun = timezone.localtime(t, self.tz).date() + timedelta(days=1)
