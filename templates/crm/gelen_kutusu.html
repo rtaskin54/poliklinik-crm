@@ -1,3 +1,28 @@
 {% extends "base.html" %}
 {% block baslik %}Gelen kutusu{% endblock %}
-{% block icerik %}<h1>Gelen kutusu</h1><p>Henüz yapılmadı.</p>{% endblock %}
+{% block icerik %}
+<div class="temsilci-ekrani">
+  <aside class="gelen-kutusu" aria-label="Gelen kutusu"
+         hx-get="{% url 'gelen_kutusu_listesi' %}?sekme={{ sekme }}{% if secili %}&basvuru={{ secili.pk }}{% endif %}"
+         hx-trigger="every 15s, temasUretildi from:body">
+    {% with secili_id=secili.pk|stringformat:"s" %}{% include "crm/_gelen_kutusu_listesi.html" %}{% endwith %}
+  </aside>
+  <section class="aday-karti">
+    {% if secili %}
+      <h2>{{ secili.kisi }}</h2>
+      <p class="kunye">
+        {{ secili.get_asama_display }} · ilk kanal {{ secili.get_kanal_display }}
+        · {{ secili.kaynak|default:"organik" }}
+        · {% if secili.sorumlu %}sorumlu {{ secili.sorumlu }}{% else %}ortak kuyruk{% endif %}
+      </p>
+      <ol class="temaslar">
+        {% for t in secili_temaslar %}
+          <li class="{{ t.yon }}"><span class="zaman">{{ t.zaman|date:"d.m H:i" }} · {{ t.get_kanal_display }}</span>{{ t.icerik|linebreaksbr }}</li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="bos">Soldan bir iş seçin.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+<details class="simulator">
+  <summary>Demo: Temas üret</summary>
+  <form method="post" action="{% url 'temas_uret' %}" hx-post="{% url 'temas_uret' %}" hx-target="#simulator-sonuc">
+    {% csrf_token %}<input type="hidden" name="sonra" value="{{ request.get_full_path }}">
+    <p class="ipucu">Gerçek kanal girişinden geçer. Boş alanlar rastgele doldurulur.</p>
+    <fieldset class="kanallar">
+      <legend>Kanal</legend>
+      {% for kod, ad in SIMULATOR_KANALLARI %}
+        <label><input type="radio" name="kanal" value="{{ kod }}"{% if forloop.first %} checked{% endif %}> {% if kod == "arama" %}Gelen arama{% else %}{{ ad }}{% endif %}</label>
+      {% endfor %}
+    </fieldset>
+    <label>Telefon <input name="telefon" list="simulator-numaralar" placeholder="boş: yeni rastgele numara" autocomplete="off"></label>
+    <datalist id="simulator-numaralar">
+      {% for telefon, ad in SIMULATOR_NUMARALARI %}<option value="{{ telefon }}">{{ ad }}</option>{% endfor %}
+    </datalist>
+    <label>Ad <input name="ad" placeholder="boş: rastgele"></label>
+    <label>Reklam kaynağı <input name="kaynak" placeholder="boş: kanala göre rastgele / organik"></label>
+    <label>İçerik <textarea name="icerik" rows="2" placeholder="boş: rastgele mesaj"></textarea></label>
+    <button type="submit">Temas üret</button>
+    <div id="simulator-sonuc" aria-live="polite"></div>
+  </form>
+</details>

@@ -28,6 +28,8 @@ DJANGO_DEBUG=1 uv run python manage.py test
 
 Her gelen Temas `crm.temas_girisi.temas_al()` üzerinden geçer: Kişiyi telefonla bulur ya da oluşturur, Başvuru kurallarını uygular ve sorumlu Temsilciyi atar. Gerçek WhatsApp, santral ve form entegrasyonları kendi olaylarını `GelenTemas`'a çeviren ince bağdaştırıcılar olarak buraya takılır.
 
+Demoda kanalların yerini **Temas simülatörü** tutar (`crm/simulator.py`): her ekranın sağ alt köşesindeki "Demo: Temas üret" formu kanal seçtirir, boş alanları uydurma veriyle doldurur ve Teması aynı `temas_al()` girişinden geçirir.
+
 ## Demo sunucusu ve yayın
 
 Demo, Türkiye'deki tek bir VPS'te aynı Compose yığınıyla, önünde Caddy (otomatik SSL) ile çalışır.

@@ -1,0 +1,6 @@
+{% if hata %}<p class="hata">{{ hata }}</p>{% else %}
+<p class="basari">
+  {{ temas.get_kanal_display }} Teması üretildi: <strong>{{ temas.kisi }}</strong>
+  · {% if yeni_basvuru %}yeni Başvuru açıldı{% else %}mevcut Başvuruya eklendi{% endif %}
+  · {% if temas.basvuru.sorumlu %}sorumlu: {{ temas.basvuru.sorumlu }}{% else %}ortak kuyruğa düştü{% endif %}
+</p>{% endif %}

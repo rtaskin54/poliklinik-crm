@@ -1,0 +1,26 @@
+<nav class="sekmeler">
+  {% for kod, ad, sayi in sekmeler %}
+    <a href="?sekme={{ kod }}"{% if kod == sekme %} aria-current="page"{% endif %}>{{ ad }} <span class="sayi">{{ sayi }}</span></a>
+  {% endfor %}
+</nav>
+<ul class="isler">
+  {% for b, hedef in isler %}
+    <li{% if secili_id == b.pk|stringformat:"s" %} class="secili"{% endif %}>
+      <a href="?sekme={{ sekme }}&basvuru={{ b.pk }}">
+        <span class="satir">
+          <strong>{{ b.kisi }}</strong>
+          {% if b.yanitsiz_whatsapp %}<span class="okunmamis" title="Yanıt bekleyen WhatsApp mesajı">{{ b.yanitsiz_whatsapp }}</span>{% endif %}
+        </span>
+        <span class="satir ikincil">{{ b.get_asama_display }} · {{ b.kaynak|default:"organik" }}{% if sekme == "ortak" %} · ortak{% endif %}</span>
+        {% if b.son_icerik %}<span class="satir ozet">{{ b.son_icerik|truncatechars:60 }}</span>{% endif %}
+        {% if sekme == "gorevler" %}
+          <span class="satir geri-sayim" data-hedef="{{ b.takip_tarihi|date:'c' }}">takip {{ b.takip_tarihi|date:"d.m H:i" }}</span>
+        {% elif hedef %}
+          <span class="satir geri-sayim" data-hedef="{{ hedef|date:'c' }}">dönüş hedefi {{ hedef|date:"H:i" }}</span>
+        {% endif %}
+      </a>
+    </li>
+  {% empty %}
+    <li class="bos">{% if sekme == "gorevler" %}Takip tarihli iş yok.{% else %}İş yok.{% endif %}</li>
+  {% endfor %}
+</ul>
